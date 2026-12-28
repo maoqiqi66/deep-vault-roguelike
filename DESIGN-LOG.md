@@ -9,14 +9,25 @@
   floors, win at floor 10. Free model (Onysoft qwen3-coder-480b, cost $0)
   consulted for an acceptance checklist; adopted connectivity/FOV/boss items,
   verified by the test suite rather than trusted.
-- v3: 29 executable tests written against acceptance criteria; all pass.
+- v3: 38 executable tests written against acceptance criteria; all pass.
   Playtest notes: default seed gives a fair floor 1; potions drop 25% on kill
   to soften expert difficulty; gear only auto-equips when strictly better.
 
 - v4 (three-way review): Gemini web review (review/gemini-web-review.md) ->
   DSH landing review (review/dsh-review.md). Fixed: wall test now actually
   runs (was conditional, 20 assertions/19 run), archer LOS via Bresenham +
-  FOV recomputed before enemy turn, seed 0 in UI, floor-10 descend cap,
+  FOV recomputed before enemy turn, seed 0 in UI, floor-30 descend cap,
   genFloor degenerate fallback + trap-loop cap, populate pick() guard,
   discarded-gear log wording, LICENSE/package.json/PLAYTEST.md added.
   Tests now 29 passed, 0 failed.
+
+## 2026-12-28 owner expansion
+30 floors (boss every 5, final Warden floor 30); 48 CN+global meme gacha cards
+(N/R/SR/SSR/UR = 1/2/3/5/8 skill points, 10 shards/draw, shards from kills);
+skill points freely allocated to ATK/DEF/HP/CRIT/SPEED/LUCK; luck shifts
+rarity weights (off-banner job has pity). 7 starting jobs drawn from seed
+(夜宵猎手/摸鱼高手/熬夜冠军/干饭大王/歪卡常客/嘴硬骑士/躺平勇士),
+each 3 active skills (1/2/3, cooldowns) and a distinct normal-attack
+projectile. Presentation: procedural pixel sprites, camera follow, particles,
+floaters, shake, synthesized SFX, floor themes, equipment/build panels,
+card-reveal modal, settlement overlay. 38 tests pass.

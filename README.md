@@ -1,7 +1,7 @@
 # Deep Vault — Roguelike Dungeon (ClawHunt #16310)
 
-Browser-native Canvas roguelike, zero dependencies. Descend 10 procedurally
-generated floors, fight turn-based battles, loot gear, slay the floor-10
+Browser-native Canvas roguelike, zero dependencies. Descend 30 procedurally
+generated floors, fight turn-based battles, loot gear, slay the floor-30
 Vault Warden to win. Death is permanent; every run is reproducible from its seed.
 
 ## Play
@@ -14,7 +14,7 @@ Node >=18 (tests, via package.json type=module) and any modern browser
 (Canvas + ES modules). No dependencies, no build step.
 
 ## Test
-`node tests/test.mjs` — 29 executable acceptance checks (determinism,
+`node tests/test.mjs` — 38 executable acceptance checks (determinism,
 connectivity, combat, FOV, loot, boss, death), exit code 0 = all pass.
 
 ## Layout

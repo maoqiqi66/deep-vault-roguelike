@@ -1,24 +1,44 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Deep Vault — Roguelike Dungeon</title>
 <link rel="stylesheet" href="style.css"></head>
 <body>
-<header><h1>⚔️ Deep Vault</h1><p>A turn-based roguelike. Descend 10 floors, slay the final Warden, take the treasure.</p></header>
+<header><h1>⚔️ DEEP VAULT</h1><p>Descend 30 floors · slay the Vault Warden · death is permanent</p></header>
 <div id="hud"></div>
-<canvas id="game" width="960" height="640"></canvas>
+<div id="bossbar" hidden><span>👑 VAULT WARDEN</span><div class="bar"><i id="bossfill"></i></div></div>
+<main id="layout">
+  <section id="stage">
+    <canvas id="game" width="960" height="640"></canvas>
+    <div id="overlay" hidden><div id="overlay-card"></div></div>
+  </section>
+  <aside id="side">
+    <div class="panel"><h2>🎭 Job · 职业</h2><div id="job"></div></div>
+    <div class="panel"><h2>🎰 Meme Gacha · 抽卡加点</h2><div id="build"></div></div>
+    <div class="panel"><h2>🎒 Equipment</h2><div id="equip"></div></div>
+    <div class="panel"><h2>🗺️ Legend</h2><div id="legend">
+      <span>🧙 you</span><span>🐀 rat</span><span>👺 goblin</span><span>💀 skeleton</span>
+      <span>🏹 archer</span><span>👹 orc</span><span>👻 wraith</span><span>👑 boss</span>
+      <span>🧪 potion</span><span>🪙 gold</span><span>🗡️ weapon</span><span>🛡️ armor</span>
+      <span>✨ stairs</span><span>⚠️ trap</span></div></div>
+    <div class="panel grow"><h2>📜 Chronicle</h2><div id="log"></div></div>
+  </aside>
+</main>
+<div id="skills"></div>
+<div id="cardmodal" hidden><div id="cardbox"></div></div>
 <div id="bar">
-  <label>Seed <input id="seed" size="8"></label>
-  <button id="new">New run (R)</button>
-  <button id="potion">Drink potion (Q)</button>
-  <button id="descend">Descend &gt;</button>
-  <button id="wait">Wait (.)</button>
+  <label>Seed <input id="seed" size="9" inputmode="numeric"></label>
+  <button id="new">↻ Same seed (R)</button>
+  <button id="random">🎲 New seed</button>
+  <button id="potion">🧪 Potion (Q)</button>
+  <button id="descend">⬇ Descend (&gt;)</button>
+  <button id="wait">⏳ Wait (.)</button>
+  <button id="mute">🔊 Sound</button>
 </div>
 <div id="pad">
-  <span></span><button data-d="0,-1">▲</button><span></span>
-  <button data-d="-1,0">◀</button><button data-d="0,1">▼</button><button data-d="1,0">▶</button>
+  <span></span><button data-d="0,-1" aria-label="up">▲</button><span></span>
+  <button data-d="-1,0" aria-label="left">◀</button><button data-d="0,1" aria-label="down">▼</button><button data-d="1,0" aria-label="right">▶</button>
 </div>
-<p class="help">Move / bump-attack: WASD or arrow keys · Q potion · &gt; descend stairs · . wait · R new run. Dark tiles are remembered; only lit tiles are visible now.</p>
-<div id="log"></div>
+<p class="help">Move / bump-attack: WASD, arrows, hold pad, or tap a lit tile to pathfind · Q potion · &gt; descend · . wait · 1/2/3 job skills · G draw card · R restart same seed. Dim tiles are remembered; only torch-lit tiles are visible now.</p>
 <script type="module" src="main.js"></script>
 </body></html>

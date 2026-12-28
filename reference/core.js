@@ -2,6 +2,7 @@
 // Shared by the browser build (main.js) and the Node test suite (tests/test.mjs).
 
 export const W = 48, H = 32;
+export const MAX_FLOOR = 30;
 export const T = { WALL: 0, FLOOR: 1, STAIRS: 2, TRAP: 3 };
 
 export function mulberry32(seed) {
@@ -33,6 +34,75 @@ const ARMORS = [
   { name: 'Chain Mail', def: 2 }, { name: 'Plate Armor', def: 3 },
   { name: 'Dragonscale', def: 5 },
 ];
+
+
+// 48 meme cards (CN + global internet slang). Drawing grants skill points
+// the player freely allocates to ATK / DEF / HP / CRIT / SPEED / LUCK.
+export const RARITY = { N:{points:1,weight:46}, R:{points:2,weight:30}, SR:{points:3,weight:15}, SSR:{points:5,weight:7}, UR:{points:8,weight:2} };
+const CARD_DEFS = [
+ ['摸鱼','Slacking Off','🐟','N'],['躺平','Lying Flat','🛋️','N'],['摆烂','Let It Rot','🫠','N'],
+ ['破防','Emotional Damage','💔','N'],['内卷','Involution','🌀','R'],['显眼包','Main Character','🦚','R'],
+ ['i人','Introvert Mode','🙈','N'],['e人','Extrovert Mode','🎉','R'],['特种兵旅游','Speedrun Tourist','🎒','R'],
+ ['多巴胺','Dopamine Dressing','🌈','R'],['美拉德','Maillard Look','🤎','N'],['尊嘟假嘟','Really Really?','🥺','N'],
+ ['哈基米','Hachimi','🐱','SR'],['科目三','Subject Three Dance','💃','SR'],['挖呀挖','Dig Dig Dig','⛏️','N'],
+ ['绝绝子','Absolutely Amazing','✨','R'],['yyds','Eternal God','👑','SR'],['栓Q','Thank Q','🙏','N'],
+ ['芭比Q了','Barbecue-d','🔥','R'],['听我说谢谢你','Thanks For Listening','🎵','N'],['孤勇者','Lonely Brave One','🦸','SR'],
+ ['退退退','Back Back Back','🙌','R'],['格局打开','Open Your Mind','🌍','SR'],['遥遥领先','Far Ahead','🚀','SSR'],
+ ['命运的齿轮','Gears of Fate','⚙️','SSR'],['纯爱战士','Pure Love Warrior','💘','SR'],['牛马','Workhorse','🐴','N'],
+ ['班味','Office Aura','💼','N'],['松弛感','Chill Vibes','🍃','R'],['情绪价值','Emotional Value','💝','R'],
+ ['电子榨菜','Digital Pickles','📱','N'],['Skibidi','Skibidi','🚽','R'],['Rizz','Rizz','😏','SR'],
+ ['Sigma','Sigma','🗿','SR'],['Ohio','Ohio','🌽','R'],['NPC','NPC','🧍','N'],
+ ['Touch Grass','Touch Grass','🌱','R'],['No Cap','No Cap','🧢','N'],['Delulu','Delulu','💭','SR'],
+ ['Brainrot','Brainrot','🧠','R'],['Aura','Aura +1000','🔮','SSR'],['Fanum Tax','Fanum Tax','🍟','R'],
+ ['Mewing','Mewing','🤫','N'],['Gyatt','Gyatt','🍑','SR'],['Based','Based','😎','R'],
+ ['Gigachad','Gigachad','💪','SSR'],['Slay','Slay','💅','SR'],['锦鲤附体','Koi Possessed','🎏','UR'],
+];
+export const CARD_POOL = CARD_DEFS.map(([name,en,emoji,rarity],i)=>({id:i,name,en,emoji,rarity,points:RARITY[rarity].points}));
+
+// 7 starting jobs, drawn at random from the run seed.
+export const JOBS = [
+ {id:'night-snack',name:'夜宵猎手',en:'Midnight Snack Hunter',emoji:'🍜',desc:'半夜三点准时饿，闻着味儿就能找到吃的。',bonus:{atk:2,crit:2,speed:1},luck:1,potions:0},
+ {id:'slacker',name:'摸鱼高手',en:'Slacking Master',emoji:'🐟',desc:'老板在身后都发现不了，跑得比谁都快。',bonus:{speed:3,def:1},luck:3,potions:0},
+ {id:'all-nighter',name:'熬夜冠军',en:'All-Night Champion',emoji:'🦉',desc:'天亮了才想起来睡觉，血条比命还长。',bonus:{hp:10,def:1},luck:0,potions:1},
+ {id:'big-eater',name:'干饭大王',en:'Rice King',emoji:'🍚',desc:'干饭不积极，思想有问题。一碗不够再来一碗。',bonus:{hp:14,atk:1},luck:1,potions:0},
+ {id:'off-banner',name:'歪卡常客',en:'Off-Banner Regular',emoji:'🎰',desc:'抽卡必歪，歪着歪着保底就来了。',bonus:{crit:2},luck:-2,potions:0,pity:true},
+ {id:'stubborn',name:'嘴硬骑士',en:'Stubborn Knight',emoji:'🛡️',desc:'浑身上下嘴最硬，打不过也要说没使劲。',bonus:{def:3,hp:6},luck:0,potions:0},
+ {id:'lying-flat',name:'躺平勇士',en:'Lying-Flat Warrior',emoji:'🛋️',desc:'躺着躺着就回血了，急什么，慢慢来。',bonus:{def:2,hp:8,speed:1},luck:2,potions:0,regen:true},
+];
+
+
+// 3 active skills per job (keys 1/2/3). kind: heal/blast/snipe/buff/luck/shards/freedraw
+const JOB_SKILLS = {
+ 'night-snack':[
+  {name:'加餐一口',emoji:'🍗',cd:8,kind:'heal',power:12,desc:'回12血，半夜加餐不过分吧'},
+  {name:'辣椒面',emoji:'🌶️',cd:6,kind:'blast',power:7,desc:'周围敌人辣得睁不开眼，7点伤害'},
+  {name:'深夜放毒',emoji:'🍖',cd:10,kind:'snipe',power:20,desc:'发美食图馋死最近的敌人，20点伤害'}],
+ 'slacker':[
+  {name:'带薪摸鱼',emoji:'🐟',cd:9,kind:'buff',stat:'def',power:3,turns:6,desc:'装忙装出防御，6回合防御+3'},
+  {name:'键盘声',emoji:'⌨️',cd:6,kind:'blast',power:6,desc:'敲键盘敲出节奏，周围6点伤害'},
+  {name:'准时下班',emoji:'🏃',cd:12,kind:'buff',stat:'speed',power:4,turns:6,desc:'到点就跑，6回合闪避大增'}],
+ 'all-nighter':[
+  {name:'咖啡续命',emoji:'☕',cd:8,kind:'heal',power:14,desc:'回14血，还能再熬一宿'},
+  {name:'眼睛一闭',emoji:'😴',cd:6,kind:'blast',power:8,desc:'闭眼乱挥，周围8点伤害'},
+  {name:'通宵达旦',emoji:'🦉',cd:12,kind:'buff',stat:'atk',power:3,turns:6,desc:'越夜越精神，6回合攻击+3'}],
+ 'big-eater':[
+  {name:'再来一碗',emoji:'🍚',cd:9,kind:'heal',power:18,desc:'回18血，干饭人干饭魂'},
+  {name:'碗口砸人',emoji:'🥣',cd:6,kind:'snipe',power:16,desc:'大碗扣头上，最近敌人16点伤害'},
+  {name:'饭扫光',emoji:'🍽️',cd:11,kind:'blast',power:10,desc:'连盘子都舔干净，周围10点伤害'}],
+ 'off-banner':[
+  {name:'再抽一发',emoji:'🎰',cd:14,kind:'freedraw',power:0,desc:'白嫖一次抽卡，歪了别怪我'},
+  {name:'歪打正着',emoji:'🎯',cd:6,kind:'snipe',power:15,desc:'瞄的东边打的西边，15点伤害'},
+  {name:'保底来了',emoji:'🌈',cd:16,kind:'luck',power:2,desc:'幸运+2，欧气攒起来了'}],
+ 'stubborn':[
+  {name:'我没事',emoji:'🛡️',cd:9,kind:'buff',stat:'def',power:4,turns:6,desc:'嘴上说没事，防御+4持续6回合'},
+  {name:'嘴炮',emoji:'🗣️',cd:6,kind:'blast',power:7,desc:'说得敌人怀疑人生，周围7点伤害'},
+  {name:'就是不服',emoji:'😤',cd:12,kind:'heal',power:16,desc:'回16血，不服就再来'}],
+ 'lying-flat':[
+  {name:'先躺五分钟',emoji:'🛋️',cd:8,kind:'heal',power:13,desc:'回13血，躺平也是生产力'},
+  {name:'枕头大战',emoji:'🛏️',cd:6,kind:'blast',power:7,desc:'枕头满天飞，周围7点伤害'},
+  {name:'不想动了',emoji:'🐌',cd:12,kind:'buff',stat:'def',power:3,turns:8,desc:'谁也别想让我动，防御+3持续8回合'}],
+};
+for (const j of JOBS) j.skills = JOB_SKILLS[j.id];
 
 function genFloor(rng, floor) {
   const grid = Array.from({ length: H }, () => Array(W).fill(T.WALL));
@@ -85,14 +155,14 @@ function populate(state) {
   const n = Math.min(6 + floor * 2, 18);
   for (let i = 0; i < n && cells.length; i++) {
     const base = pool[Math.floor(rng() * pool.length)], c = pick();
-    const scale = 1 + (floor - 1) * 0.18;
+    const scale = 1 + (floor - 1) * 0.14;
     state.enemies.push({ ...base, x: c.x, y: c.y, maxHp: Math.round(base.hp * scale),
-      hp: Math.round(base.hp * scale), atk: base.atk + Math.floor((floor - 1) / 2), awake: false });
+      hp: Math.round(base.hp * scale), atk: base.atk + Math.floor((floor - 1) / 3), awake: false });
   }
   if (floor % 5 === 0 && cells.length) { // Boss every 5th floor guards the stairs room area
     const c = pick();
     state.enemies.push({ kind: 'boss', name: 'Vault Warden', glyph: 'B', x: c.x, y: c.y,
-      maxHp: 70 + floor * 8, hp: 70 + floor * 8, atk: 8 + floor, def: 3, xp: 120, ranged: 0, awake: false });
+      maxHp: 60 + floor * 9, hp: 60 + floor * 9, atk: 7 + Math.floor(floor * 0.7), def: 3, xp: 120, ranged: 0, awake: false });
   }
   const loot = [];
   for (let i = 0; i < 3 && cells.length; i++) loot.push({ ...pick(), type: 'potion', name: 'Healing Potion' });
@@ -109,11 +179,19 @@ export function createGame(seed = 12345) {
   const state = {
     seed, rng, floor: 1, turn: 0, over: false, won: false, log: [],
     player: { x: 0, y: 0, hp: 30, maxHp: 30, level: 1, xp: 0, gold: 0, potions: 2,
-              weapon: WEAPONS[0], armor: ARMORS[0], kills: 0 },
+              weapon: WEAPONS[0], armor: ARMORS[0], kills: 0,
+              shards: 12, skillPoints: 0, luck: 0, pity: 0, cards: [], job: null,
+              bonus: { atk: 0, def: 0, hp: 0, crit: 0, speed: 0 }, cooldowns: [0,0,0], temp: { atk:0, def:0, speed:0, turns:0 } },
     enemies: [], items: [], grid: null, explored: new Set(), visible: new Set(),
   };
+  const job = JOBS[Math.floor(rng() * JOBS.length)];
+  state.player.job = job; state.player.luck = job.luck;
+  for (const [k, v] of Object.entries(job.bonus)) state.player.bonus[k] += v;
+  state.player.maxHp += state.player.bonus.hp; state.player.hp = state.player.maxHp;
+  state.player.potions += job.potions || 0;
   enterFloor(state, 1);
-  log(state, 'You descend into the Deep Vault. Find the stairs (>) and go deeper. Survive floor 10 and slay its Warden to win.');
+  log(state, `You are the ${job.name} (${job.en}). ${job.desc}`);
+  log(state, 'Descend 30 floors, draw meme cards for skill points, and slay the floor-30 Warden to win.');
   return state;
 }
 
@@ -166,13 +244,15 @@ function gainXp(state, xp) {
 
 function playerAttack(state, e) {
   const p = state.player;
-  const dealt = damage(state, e, 2 + p.weapon.atk + Math.floor(p.level / 2), e.def);
-  log(state, `You hit the ${e.name} for ${dealt}.`);
+  const crit = state.rng() * 100 < 5 + p.bonus.crit * 2;
+  let dealt = damage(state, e, 2 + p.weapon.atk + p.bonus.atk + p.temp.atk + Math.floor(p.level / 2), e.def);
+  if (crit) { dealt *= 2; e.hp -= dealt / 2; }
+  log(state, crit ? `CRIT! You hit the ${e.name} for ${dealt}.` : `You hit the ${e.name} for ${dealt}.`);
   if (e.hp <= 0) {
-    state.enemies = state.enemies.filter(x => x !== e); p.kills++;
+    state.enemies = state.enemies.filter(x => x !== e); p.kills++; p.shards += e.kind === 'boss' ? 20 : 2 + Math.floor(state.floor / 5);
     log(state, `The ${e.name} dies. +${e.xp} XP.`);
     gainXp(state, e.xp);
-    if (e.kind === 'boss' && state.floor >= 10) { state.won = true; state.over = true; log(state, 'The final Warden falls. You claim the Deep Vault treasure — YOU WIN!'); }
+    if (e.kind === 'boss' && state.floor >= MAX_FLOOR) { state.won = true; state.over = true; log(state, 'The final Warden falls. You claim the Deep Vault treasure — YOU WIN!'); }
     else if (state.rng() < 0.25) state.items.push({ x: e.x, y: e.y, type: 'potion', name: 'Healing Potion' });
   }
 }
@@ -205,12 +285,15 @@ function enemyTurn(state) {
     if (d <= 8) e.awake = true;
     if (!e.awake) continue;
     const manhattan = Math.abs(e.x - p.x) + Math.abs(e.y - p.y);
+    const dodged = state.rng() * 100 < Math.min(50, (p.bonus.speed + p.temp.speed) * 2);
     if (manhattan === 1) {
-      const dealt = damage(state, p, e.atk, p.armor.def);
-      log(state, `The ${e.name} hits you for ${dealt}.`);
+      if (dodged) log(state, `You dodge the ${e.name}!`);
+      else { const dealt = damage(state, p, e.atk, p.armor.def + p.bonus.def + p.temp.def);
+        log(state, `The ${e.name} hits you for ${dealt}.`); }
     } else if (e.ranged && manhattan <= e.ranged && hasLOS(state,e.x,e.y,p.x,p.y)) {
-      const dealt = damage(state, p, e.atk - 1, p.armor.def);
-      log(state, `The ${e.name} shoots you for ${dealt}.`);
+      if (dodged) log(state, `You dodge the ${e.name}'s arrow!`);
+      else { const dealt = damage(state, p, e.atk - 1, p.armor.def + p.bonus.def + p.temp.def);
+        log(state, `The ${e.name} shoots you for ${dealt}.`); }
     } else {
       // Step to the neighbouring cell with the smallest BFS distance.
       let best = null, bestD = d;
@@ -242,6 +325,10 @@ function pickup(state) {
 
 function afterPlayerAction(state) {
   state.turn++;
+  const p = state.player;
+  p.cooldowns = p.cooldowns.map(c => Math.max(0, c - 1));
+  if (p.temp.turns > 0 && --p.temp.turns === 0) { p.temp.atk = p.temp.def = p.temp.speed = 0; }
+  if (p.job && p.job.regen && state.turn % 20 === 0 && p.hp > 0 && p.hp < p.maxHp) { p.hp++; log(state, '躺平回血 +1 HP.'); }
   computeFOV(state);
   enemyTurn(state);
   computeFOV(state);
@@ -260,11 +347,64 @@ export function act(state, action) {
     afterPlayerAction(state); return true;
   }
   if (action.type === 'descend') {
-    if (state.floor >= 10) { log(state, 'Floor 10 is the deepest. Slay the Vault Warden to win.'); return false; }
+    if (state.floor >= MAX_FLOOR) { log(state, 'Floor 30 is the deepest. Slay the Vault Warden to win.'); return false; }
     if (state.grid[p.y][p.x] !== T.STAIRS) { log(state, 'No stairs here. Find the > tile.'); return false; }
     enterFloor(state, state.floor + 1);
     log(state, `You descend to floor ${state.floor}. The dark gets hungrier…`);
     state.turn++; return true;
+  }
+  if (action.type === 'draw') {
+    if (p.shards < 10) { log(state, 'Not enough shards to draw (need 10). Kill monsters to earn shards.'); return false; }
+    p.shards -= 10;
+    const luckBoost = 1 + Math.max(-5, p.luck) * 0.16 + (p.job && p.job.pity ? p.pity * 0.25 : 0);
+    const weights = Object.entries(RARITY).map(([r, v]) =>
+      [r, v.weight * (r === 'SSR' || r === 'UR' ? Math.max(0.2, luckBoost) : r === 'SR' ? Math.max(0.4, 1 + (luckBoost - 1) / 2) : 1)]);
+    let roll = state.rng() * weights.reduce((a, [, w]) => a + w, 0), rarity = 'N';
+    for (const [r, w] of weights) { if ((roll -= w) <= 0) { rarity = r; break; } }
+    const pool = CARD_POOL.filter(c => c.rarity === rarity);
+    const card = pool[Math.floor(state.rng() * pool.length)];
+    p.cards.push(card.id); p.skillPoints += card.points; state.lastCard = card;
+    p.pity = (rarity === 'SSR' || rarity === 'UR') ? 0 : p.pity + 1;
+    log(state, `Drew [${rarity}] ${card.emoji} ${card.name} (${card.en}) — +${card.points} skill points!`);
+    return true;
+  }
+  if (action.type === 'allocate') {
+    const stat = action.stat;
+    if (p.skillPoints <= 0) { log(state, 'No skill points. Draw a card first!'); return false; }
+    if (stat === 'luck') { p.skillPoints--; p.luck++; log(state, `Luck +1 (now ${p.luck}). Better cards await.`); return true; }
+    if (!(stat in p.bonus)) return false;
+    p.skillPoints--; p.bonus[stat]++;
+    if (stat === 'hp') { p.maxHp += 6; p.hp = Math.min(p.maxHp, p.hp + 6); }
+    log(state, `${stat.toUpperCase()} +1 (bonus now ${p.bonus[stat]}).`);
+    return true;
+  }
+
+  if (action.type === 'skill') {
+    const sk = p.job && p.job.skills[action.index];
+    if (!sk) return false;
+    if (p.cooldowns[action.index] > 0) { log(state, `${sk.name} 还在冷却（${p.cooldowns[action.index]}回合）。`); return false; }
+    p.cooldowns[action.index] = sk.cd;
+    log(state, `${sk.emoji} ${sk.name}！${sk.desc}`);
+    if (sk.kind === 'heal') { const h = Math.min(sk.power, p.maxHp - p.hp); p.hp += h; log(state, `Recovered ${h} HP.`); }
+    else if (sk.kind === 'luck') { p.luck += sk.power; log(state, `Luck is now ${p.luck}.`); }
+    else if (sk.kind === 'buff') { p.temp[sk.stat] += sk.power; p.temp.turns = Math.max(p.temp.turns, sk.turns); }
+    else if (sk.kind === 'freedraw') { p.shards += 10; act(state, { type: 'draw' }); }
+    else if (sk.kind === 'blast' || sk.kind === 'snipe') {
+      let targets = state.enemies.filter(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 2);
+      if (sk.kind === 'snipe') targets = [...state.enemies].sort((a, b) =>
+        (Math.abs(a.x - p.x) + Math.abs(a.y - p.y)) - (Math.abs(b.x - p.x) + Math.abs(b.y - p.y))).slice(0, 1);
+      if (!targets.length) log(state, '...but nobody was in range. Awkward.');
+      for (const e of targets) {
+        e.hp -= Math.max(1, sk.power - e.def);
+        log(state, `${sk.name} hits the ${e.name}.`);
+        if (e.hp <= 0) { state.enemies = state.enemies.filter(x => x !== e); p.kills++;
+          p.shards += e.kind === 'boss' ? 20 : 2 + Math.floor(state.floor / 5);
+          log(state, `The ${e.name} dies. +${e.xp} XP.`); gainXp(state, e.xp);
+          if (e.kind === 'boss' && state.floor >= MAX_FLOOR) { state.won = true; state.over = true; log(state, 'The final Warden falls — YOU WIN!'); } }
+      }
+    }
+    if (!state.over) afterPlayerAction(state);
+    return true;
   }
   if (action.type === 'move') {
     const nx = p.x + action.dx, ny = p.y + action.dy;

@@ -1,5 +1,5 @@
 // Executable acceptance tests for Deep Vault. Run: node tests/test.mjs
-import { createGame, act, computeFOV, hasLOS, T, W, H } from '../reference/core.js';
+import { createGame, act, computeFOV, hasLOS, T, W, H, MAX_FLOOR, CARD_POOL, JOBS } from '../reference/core.js';
 
 let pass = 0, fail = 0;
 const ok = (name, cond) => { console.log((cond ? 'PASS' : 'FAIL') + '  ' + name); cond ? pass++ : fail++; };
@@ -124,12 +124,34 @@ ok('better weapon auto-equips', gw.player.weapon.atk === 6);
 const gp = createGame(9); gp.player.hp = 5; gp.player.potions = 0;
 ok('potion refused when none left', act(gp, {type:'potion'}) === false);
 const gv = createGame(3);
-for (let f = 0; f < 9; f++) { let st=null; for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(gv.grid[y][x]===T.STAIRS)st={x,y}; gv.player.x=st.x; gv.player.y=st.y; gv.enemies=[]; act(gv,{type:'descend'}); }
-ok('descend capped at floor 10', gv.floor === 10 && act(gv, {type:'descend'}) === false && gv.floor === 10);
+for (let f = 0; f < 29; f++) { let st=null; for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(gv.grid[y][x]===T.STAIRS)st={x,y}; gv.player.x=st.x; gv.player.y=st.y; gv.enemies=[]; act(gv,{type:'descend'}); }
+ok('descend capped at floor 30', gv.floor === MAX_FLOOR && act(gv, {type:'descend'}) === false && gv.floor === MAX_FLOOR);
 const boss = gv.enemies.find(e => e.kind === 'boss') || {kind:'boss',name:'Vault Warden',glyph:'B',hp:1,maxHp:1,atk:1,def:0,xp:120,ranged:0,awake:false};
 boss.x = gv.player.x+1; boss.y = gv.player.y; boss.hp = 1; boss.def = 0; gv.grid[boss.y][boss.x] = T.FLOOR; gv.enemies = [boss];
 act(gv, {type:'move',dx:1,dy:0});
-ok('killing floor-10 boss wins', gv.won === true && gv.over === true);
+ok('killing floor-30 boss wins', gv.won === true && gv.over === true);
+
+
+// 14. Jobs / gacha / skill points / luck / skills
+ok('48 meme cards in pool', CARD_POOL.length === 48);
+ok('7 jobs each with 3 skills', JOBS.length === 7 && JOBS.every(j => j.skills.length === 3));
+const jobNames = new Set(); for (let sd = 1; sd <= 60; sd++) jobNames.add(createGame(sd * 31).player.job.name);
+ok('starting job drawn at random (multiple jobs seen)', jobNames.size >= 4);
+const gd = createGame(99); gd.player.shards = 50;
+const pts0 = gd.player.skillPoints;
+ok('draw card grants skill points', act(gd, {type:'draw'}) === true && gd.player.skillPoints > pts0 && gd.player.cards.length === 1 && gd.player.shards === 40);
+ok('draw refused without shards', (gd.player.shards = 0, act(gd, {type:'draw'}) === false));
+gd.player.skillPoints = 3; const atk0 = gd.player.bonus.atk;
+ok('allocate skill point to ATK', act(gd, {type:'allocate',stat:'atk'}) === true && gd.player.bonus.atk === atk0 + 1 && gd.player.skillPoints === 2);
+const luck0 = gd.player.luck;
+ok('allocate skill point to LUCK', act(gd, {type:'allocate',stat:'luck'}) === true && gd.player.luck === luck0 + 1);
+function rareRate(luck) { const g = createGame(1234); g.player.luck = luck; let rare = 0;
+  for (let i = 0; i < 300; i++) { g.player.shards = 99; act(g, {type:'draw'});
+    if (['SR','SSR','UR'].includes(g.lastCard.rarity)) rare++; } return rare; }
+ok('higher luck draws rarer cards', rareRate(12) > rareRate(-4));
+const gs = createGame(7); gs.enemies.forEach(e => { e.x = gs.player.x + 1; e.y = gs.player.y; });
+const cdOk = act(gs, {type:'skill',index:1});
+ok('job skill fires and goes on cooldown', cdOk === true && gs.player.cooldowns[1] > 0 && act(gs, {type:'skill',index:1}) === false);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

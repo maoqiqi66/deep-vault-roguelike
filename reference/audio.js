@@ -1,0 +1,34 @@
+// Synthesized Web Audio SFX — no audio files, zero external assets.
+let ac = null, muted = false;
+export function setMuted(m) { muted = m; }
+export function isMuted() { return muted; }
+function actx() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+function tone(freq, dur, type = 'square', vol = 0.05, slide = 0, delay = 0) {
+  if (muted) return; const a = actx(); if (!a) return;
+  const t = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+export function sfx(name) {
+  if (muted) return;
+  switch (name) {
+    case 'step': tone(140 + Math.random() * 40, 0.05, 'triangle', 0.02); break;
+    case 'hit': tone(220, 0.09, 'sawtooth', 0.06, -140); break;
+    case 'hurt': tone(160, 0.14, 'sawtooth', 0.07, -80); break;
+    case 'kill': tone(520, 0.1, 'square', 0.05, 260); tone(780, 0.12, 'square', 0.04, 0, 0.07); break;
+    case 'pickup': tone(880, 0.07, 'sine', 0.06); tone(1320, 0.09, 'sine', 0.05, 0, 0.06); break;
+    case 'potion': tone(400, 0.18, 'sine', 0.06, 500); break;
+    case 'stairs': tone(300, 0.3, 'triangle', 0.06, -180); break;
+    case 'levelup': [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.14, 'square', 0.05, 0, i * 0.09)); break;
+    case 'trap': tone(900, 0.12, 'sawtooth', 0.06, -700); break;
+    case 'boss': tone(98, 0.5, 'sawtooth', 0.09); tone(147, 0.5, 'sawtooth', 0.07, 0, 0.1); break;
+    case 'die': tone(300, 0.7, 'triangle', 0.08, -240); break;
+    case 'win': [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.22, 'square', 0.06, 0, i * 0.13)); break;
+  }
+}
