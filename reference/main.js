@@ -1,5 +1,6 @@
 import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState } from './core.js';
-import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif } from './sprites.js';
+import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif, jobSpritesReady, onJobSpritesReady } from './sprites.js';
+const BUILD = 'v2026.12.28-2035'; // visible build tag: if this is not on the start screen, it is a cached old page
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
@@ -13,9 +14,21 @@ cv.width = 24 * TS * RENDER_SCALE; cv.height = 16 * TS * RENDER_SCALE;
 const VIEW_W = 24, VIEW_H = 16; let camX = 0, camY = 0;
 // Only paint while the canvas is actually on screen and the tab is visible;
 // scrolling the panels below no longer fights a 60fps full-canvas repaint.
-let stageVisible = true, rafPending = false;
-function queueDraw() { if (!rafPending && stageVisible && !document.hidden) {
-  rafPending = true; requestAnimationFrame(now => { rafPending = false; draw(now); }); } }
+let stageVisible = true, rafPending = false, lastFrameAt = 0, frameTimer = 0;
+// Full-map repaint is the expensive part on phones: cap it. Busy moments
+// (moving / effects) get ~45fps, idle breathing/torch ~20fps on mobile.
+function frameInterval() {
+  const busy = anim || particles.length || floaters.length || projectiles.length ||
+    hitFx.length || shake > 0 || pathQueue.length;
+  return RENDER_SCALE < 1 ? (busy ? 22 : 50) : (busy ? 16 : 33);
+}
+function queueDraw() {
+  if (rafPending || frameTimer || !stageVisible || document.hidden) return;
+  const wait = Math.max(0, frameInterval() - (performance.now() - lastFrameAt));
+  const go = () => { frameTimer = 0; rafPending = true;
+    requestAnimationFrame(now => { rafPending = false; lastFrameAt = now; draw(now); }); };
+  if (wait > 4) frameTimer = setTimeout(go, wait); else go();
+}
 if ('IntersectionObserver' in window) new IntersectionObserver(es => {
   stageVisible = es[0].isIntersecting; if (stageVisible) queueDraw();
 }, { rootMargin: '120px' }).observe(cv);
@@ -31,6 +44,7 @@ const hud = $('hud'), logEl = $('log'), seedInput = $('seed'), equipEl = $('equi
 const overlay = $('overlay'), overlayCard = $('overlay-card');
 let state, facing = 1, anim = null, particles = [], floaters = [], ash = [], shake = 0, pathQueue = [], projectiles = [], afterimages = [], confirmed = false, guideTimer = 0;
 let hitFx = [], fxRings = [], playerHitAt = 0, lunge = null;
+let roomCacheFor = null, roomOfCache = new Map(), torchGrad = null, torchKey = '';
 
 // Floor themes (presentation only): [wallTop, wallFace, floorA, floorB, dim]
 const THEMES = [
@@ -135,7 +149,7 @@ function feedback(before) {
   if (/记忆碎片|休息房|小卖部|宝藏房|精英房|事件：/.test(newLogs)) { sfx('chest'); burst(p.x,p.y,'#b8a6ff',24); }
   if (/团团伸爪子拆|团团砌了面墙/.test(newLogs)) { sfx('meow'); shake = 4; burst(p.x,p.y,'#fda4af',26);
     guideSay(null, /拆/.test(newLogs) ? '近道开好啦，别死给我看。' : '墙砌好啦，走太顺没意思，绕一下吧。'); }
-  if (/闪避翻滚/.test(newLogs)) { sfx('dodge'); afterimages.push({x:before.pos.get('player').x,y:before.pos.get('player').y,life:1}); floater(p.x,p.y,'MISS','#67e8f9'); }
+  if (/闪避翻滚/.test(newLogs)) { sfx('dodge'); afterimages.push({x:before.pos.get('player').x,y:before.pos.get('player').y,t0:performance.now()}); floater(p.x,p.y,'MISS','#67e8f9'); }
   if (state.floor > before.floor) { sfx('stairs'); if (state.floor % 5 === 0) setTimeout(() => sfx('boss'), 350); }
   if (state.won) sfx('win'); else if (state.over) sfx('die');
 }
@@ -295,8 +309,10 @@ function draw(now) {
   if (shake > 0) { ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .82; if (shake < .4) shake = 0; }
   ctx.fillStyle = '#050408'; ctx.fillRect(-8, -8, VIEW_W * TS + 16, VIEW_H * TS + 16);
   ctx.translate(-camX * TS, -camY * TS);
-  const roomOf = new Map();
-  for (const r of state.rooms) for (let ry = r.y; ry < r.y + r.h; ry++) for (let rx = r.x; rx < r.x + r.w; rx++) roomOf.set(rx + ',' + ry, r);
+  if (roomCacheFor !== state.rooms) { roomCacheFor = state.rooms; roomOfCache = new Map();
+    for (const r of state.rooms) for (let ry = r.y; ry < r.y + r.h; ry++)
+      for (let rx = r.x; rx < r.x + r.w; rx++) roomOfCache.set(rx + ',' + ry, r); }
+  const roomOf = roomOfCache;
   for (let y = Math.floor(camY); y < Math.min(H, camY + VIEW_H + 1); y++) for (let x = Math.floor(camX); x < Math.min(W, camX + VIEW_W + 1); x++) {
     const k = x + ',' + y, vis = state.visible.has(k);
     if (!vis && !state.explored.has(k)) continue;
@@ -457,9 +473,14 @@ function draw(now) {
   ctx.lineTo(ppx + TS / 2 + facing * TS * .34, ppy + TS + 2); ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath();
   ctx.ellipse(ppx + TS / 2, ppy + TS - 2, TS * .34, 3.5, 0, 0, 7); ctx.fill();
-  afterimages = afterimages.filter(a=>a.life>0);
-  for (const a of afterimages) { a.life-=.04; drawSprite(ctx, p.job.id, a.x*TS+1, a.y*TS-1, TS-2, facing<0, Math.max(0,a.life*.55)); }
-  drawSprite(ctx, p.job.id, ppx + 1, ppy - 1 + breathe * .4, TS - 2, facing < 0, 1, now - playerHitAt < 140);
+  // Dodge afterimage only: 260ms by the clock (not per-frame, so lag cannot
+  // stretch it into a follower trailing behind the player).
+  afterimages = afterimages.filter(a => now - a.t0 < 260);
+  // Player drawn 1.4 tiles tall, feet anchored: at phone scale a 1-tile
+  // sprite is ~15px and the C texture reads as mush.
+  const PS = TS * 1.4;
+  for (const a of afterimages) drawSprite(ctx, p.job.id, a.x*TS + TS/2 - PS/2, a.y*TS + TS - PS, PS, facing<0, .35 * (1 - (now - a.t0) / 260));
+  drawSprite(ctx, p.job.id, ppx + TS/2 - PS/2, ppy + TS - PS + breathe * .4, PS, facing < 0, 1, now - playerHitAt < 140);
   projectiles = projectiles.filter(pr => pr.t < 1);
   for (const pr of projectiles) { pr.t += .09;
     const px = (pr.x0 + (pr.x1 - pr.x0) * pr.t) * TS + TS / 2;
@@ -475,9 +496,12 @@ function draw(now) {
     ctx.stroke(); ctx.globalAlpha = 1; }
   hitFx = hitFx.filter(h => now - h.t0 < 700);
   // Torch light + vignette over the lit area.
-  const grad = ctx.createRadialGradient(ppx + TS / 2, ppy + TS / 2, TS * 1.2, ppx + TS / 2, ppy + TS / 2, TS * 7.2);
-  grad.addColorStop(0, 'rgba(255,190,90,.06)'); grad.addColorStop(.55, 'rgba(255,160,60,.02)');
-  grad.addColorStop(1, 'rgba(0,0,0,.42)');
+  const gk = Math.round(ppx / 12) + ',' + Math.round(ppy / 12);
+  if (gk !== torchKey) { torchKey = gk;
+    torchGrad = ctx.createRadialGradient(ppx + TS / 2, ppy + TS / 2, TS * 1.2, ppx + TS / 2, ppy + TS / 2, TS * 7.2);
+    torchGrad.addColorStop(0, 'rgba(255,190,90,.06)'); torchGrad.addColorStop(.55, 'rgba(255,160,60,.02)');
+    torchGrad.addColorStop(1, 'rgba(0,0,0,.42)'); }
+  const grad = torchGrad;
   ctx.fillStyle = grad; ctx.fillRect(camX * TS - 8, camY * TS - 8, VIEW_W * TS + 16, VIEW_H * TS + 16);
   particles = particles.filter(pt => pt.life > 0);
   for (const pt of particles) { pt.x += pt.vx; pt.y += pt.vy; pt.vy += .07; pt.life -= .035;
@@ -662,17 +686,22 @@ function showStartScreen() {
     `<button type="button" class="bigbtn" id="startdraw">🎰 开始 · 抽取职业</button>` +
     (save ? `<button type="button" class="subbtn" id="resumesave">💾 继续存档 · 第${save.floor}层 · ${saveJob}</button>` : '') +
     `<button type="button" class="subbtn" id="startnewseed">🎲 换个种子重新开</button>` +
-    `<p style="color:#8a8068;font-size:12.5px">Seed ${state.seed} · 每过一层自动存档 · 点开始才会抽职业</p>`;
+    `<p style="color:#8a8068;font-size:12.5px">Seed ${state.seed} · 每过一层自动存档 · 点开始才会抽职业 · ${BUILD}</p>`;
   const sc = $('startcat').getContext('2d'); sc.imageSmoothingEnabled = false;
   sc.drawImage(spriteCanvas('guidecat'), 4, 2, 182, 182);
   $('startdraw').onclick = drawJobAnimation;
   if (save) $('resumesave').onclick = () => resumeSave(save);
   $('startnewseed').onclick = () => newRun(Math.floor(Math.random() * 1e9));
 }
-let jobDrawing = false;
-function drawJobAnimation() {
+let jobDrawing = false, slotJobId = null;
+async function drawJobAnimation() {
   if (jobDrawing) return; jobDrawing = true;
   sfx('cardSR');
+  overlayCard.className = 'startscreen';
+  overlayCard.innerHTML = `<p style="letter-spacing:3px;color:#b8ae94">团团正在把职业贴纸贴好……</p>`;
+  // Never roll the slot on the old code-drawn fallback: wait for the C
+  // textures to decode first (4s cap so a broken decode cannot soft-lock).
+  await Promise.race([jobSpritesReady, new Promise(r => setTimeout(r, 4000))]);
   overlayCard.className = 'startscreen';
   overlayCard.innerHTML =
     `<p style="letter-spacing:3px;color:#b8ae94">团团把爪子伸进卡池……</p>` +
@@ -682,7 +711,7 @@ function drawJobAnimation() {
   let step = 0; const total = 16;
   const tick = () => {
     const j = step >= total ? state.player.job : JOBS[Math.floor(Math.random() * JOBS.length)];
-    drawJobPortrait($('slotcat'), j.id);
+    slotJobId = j.id; drawJobPortrait($('slotcat'), j.id);
     $('slotname').textContent = step >= total ? `${j.emoji} ${j.name}` : `${j.emoji} ${j.name}？`;
     sfx('guide');
     if (step++ >= total) { jobDrawing = false; sfx('cardSSR'); setTimeout(showJobConfirm, 420); return; }
@@ -691,6 +720,11 @@ function drawJobAnimation() {
   tick();
 }
 
+onJobSpritesReady(() => {
+  const slot = $('slotcat'); if (slot && slotJobId) drawJobPortrait(slot, slotJobId);
+  const port = $('jobportrait'); if (port && state) drawJobPortrait(port, state.player.job.id);
+  queueDraw();
+});
 function showJobConfirm() {
   const p = state.player, j = p.job;
   const stats = [['攻击',5+p.bonus.atk],['防御',3+p.bonus.def],['生命',Math.round(p.maxHp/6)],['暴击',3+p.bonus.crit],['闪避',3+p.bonus.speed],['幸运',5+p.luck]];
@@ -707,7 +741,7 @@ function showJobConfirm() {
   drawJobPortrait($('jobportrait'), j.id);
   document.querySelectorAll('#overlay-card [data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
   $('jobconfirm').onclick = () => { confirmed = true; overlay.hidden = true; overlayCard.className=''; saveGame();
-    guideSay(null, '好，勇者。点地图或按方向键走动，撞上去就能打怪。宝箱记得开，卡记得抽。'); renderHud(); };
+    guideSay(null, '好，勇者。点地图或按方向键走动，撞上去就能打怪。身后跟过来的是怪，它每回合朝你走一格，别让它贴脸。宝箱记得开，卡记得抽。'); renderHud(); };
 }
 function newRun(seed) {
   state = createGame(seed); seedInput.value = seed;

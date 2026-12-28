@@ -263,5 +263,15 @@ ok('locked allocate/draw change nothing', (() => {
   act(g, {type:'allocate',stat:'atk'}); act(g, {type:'draw'});
   return JSON.stringify([g.player.bonus, g.player.shards, g.turn]) === snap; })());
 
+// C sprite textures: all 7 embedded, small enough to decode before the slot
+import { readFileSync } from 'node:fs';
+const spritesSrc = readFileSync(new URL('../reference/sprites.js', import.meta.url), 'utf8');
+const embedded = [...spritesSrc.matchAll(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/g)];
+ok('7 C job textures embedded', embedded.length === 7);
+ok('each embedded texture under 48KB base64 (256px, fast decode)',
+  embedded.every(m => m[1].length < 48000));
+ok('slot waits for texture decode (jobSpritesReady gate)',
+  readFileSync(new URL('../reference/main.js', import.meta.url), 'utf8').includes('await Promise.race([jobSpritesReady'));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
