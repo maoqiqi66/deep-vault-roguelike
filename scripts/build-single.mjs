@@ -10,7 +10,7 @@ const strip = src => src
   .replace(/^export \{[^}]*\};?$/gm, '');
 const html = read('reference/index.html');
 const body = html.slice(html.indexOf('<body>') + 6, html.indexOf('<script type="module"'));
-const parts = ['lines.js', 'core.js', 'sprites.js', 'audio.js', 'main.js']
+const parts = ['lines.js', 'core.js', 'sprites.js', 'audio.js', 'i18n.js', 'main.js']
   .map(f => `// ---- ${f} ----\n` + strip(read('reference/' + f))).join('\n');
 const out = `<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">\n` +
   `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n` +

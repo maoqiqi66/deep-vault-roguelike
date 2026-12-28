@@ -1,8 +1,9 @@
 import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState, floorGuide } from './core.js';
 import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif, jobSpritesReady, onJobSpritesReady, JOB_SPRITE_DATA } from './sprites.js';
-const BUILD = 'v2026.12.28-2305'; // visible build tag: if this is not on the start screen, it is a cached old page
+const BUILD = 'v2026.12.28-2310'; // visible build tag: if this is not on the start screen, it is a cached old page
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted, updateBgm, bgmSetMuted } from './audio.js';
+import { initI18n, trText } from './i18n.js';
 
 // Every fresh run / job draw gets a brand-new seed. The seeded RNG still
 // makes a given seed reproducible (tests, balance bot, shared seeds), but
@@ -627,7 +628,7 @@ function draw(now) {
       const tw = ctx.measureText(label).width + 8;
       ctx.fillStyle = 'rgba(20,10,14,.82)';
       ctx.fillRect(ex + TS / 2 - tw / 2, ey - TS * .42, tw, TS * .36);
-      ctx.fillStyle = '#fda4af'; ctx.fillText(label, ex + TS / 2, ey - TS * .15);
+      ctx.fillStyle = '#fda4af'; ctx.fillText(trText(label), ex + TS / 2, ey - TS * .15);
     }
     if (e.hp < e.maxHp) {
       const bw = TS - 4, pct = Math.max(0, e.hp / e.maxHp);
@@ -708,8 +709,8 @@ function draw(now) {
   floaters = floaters.filter(f => f.life > 0);
   ctx.font = `bold ${TS * .62}px monospace`; ctx.textAlign = 'center';
   for (const f of floaters) { f.y -= .55 * dt; f.life -= .022 * dt;
-    ctx.globalAlpha = Math.max(0, f.life); ctx.fillStyle = '#120f18'; ctx.fillText(f.text, f.x + 1, f.y + 1);
-    ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y); }
+    ctx.globalAlpha = Math.max(0, f.life); ctx.fillStyle = '#120f18'; ctx.fillText(trText(f.text), f.x + 1, f.y + 1);
+    ctx.fillStyle = f.color; ctx.fillText(trText(f.text), f.x, f.y); }
   ctx.globalAlpha = 1;
   ctx.restore();
   if (pathQueue.length && t >= 1 && !state.over) {
@@ -1248,5 +1249,6 @@ cv.addEventListener('pointerdown', e => {
   goToTile(tx, ty);
 });
 
+initI18n();
 newRun(freshSeed());
 queueDraw();
