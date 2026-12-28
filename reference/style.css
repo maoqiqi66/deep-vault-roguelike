@@ -1,0 +1,15 @@
+body{background:#0d0b14;color:#e8e2d0;font-family:Georgia,serif;margin:0 auto;max-width:980px;padding:12px;text-align:center}
+h1{margin:6px 0 0;color:#f0c75e;letter-spacing:2px}
+header p{margin:4px 0 10px;color:#b8ae94}
+#hud{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;background:#1a1626;border:1px solid #3a3157;border-radius:8px;padding:8px;margin-bottom:8px;font-family:monospace;font-size:15px}
+#hud b{color:#f0c75e}
+canvas{width:100%;height:auto;background:#050408;border:1px solid #3a3157;border-radius:8px}
+#bar{margin:10px 0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{background:#2a2140;color:#e8e2d0;border:1px solid #5a4a8a;border-radius:6px;padding:8px 14px;cursor:pointer;font-size:15px}
+button:hover{background:#3a2d5c}
+input{background:#1a1626;color:#e8e2d0;border:1px solid #5a4a8a;border-radius:6px;padding:7px}
+#pad{display:grid;grid-template-columns:repeat(3,56px);gap:6px;justify-content:center;margin:6px 0}
+#pad button{height:48px;font-size:20px}
+.help{color:#9a9078;font-size:14px}
+#log{text-align:left;background:#12101c;border:1px solid #2c2547;border-radius:8px;padding:10px 14px;height:132px;overflow-y:auto;font-family:monospace;font-size:14px;line-height:1.5}
+#log div:last-child{color:#f0c75e}

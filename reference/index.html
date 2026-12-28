@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep Vault — Roguelike Dungeon</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header><h1>⚔️ Deep Vault</h1><p>A turn-based roguelike. Descend 10 floors, slay the final Warden, take the treasure.</p></header>
+<div id="hud"></div>
+<canvas id="game" width="960" height="640"></canvas>
+<div id="bar">
+  <label>Seed <input id="seed" size="8"></label>
+  <button id="new">New run (R)</button>
+  <button id="potion">Drink potion (Q)</button>
+  <button id="descend">Descend &gt;</button>
+  <button id="wait">Wait (.)</button>
+</div>
+<div id="pad">
+  <span></span><button data-d="0,-1">▲</button><span></span>
+  <button data-d="-1,0">◀</button><button data-d="0,1">▼</button><button data-d="1,0">▶</button>
+</div>
+<p class="help">Move / bump-attack: WASD or arrow keys · Q potion · &gt; descend stairs · . wait · R new run. Dark tiles are remembered; only lit tiles are visible now.</p>
+<div id="log"></div>
+<script type="module" src="main.js"></script>
+</body></html>
