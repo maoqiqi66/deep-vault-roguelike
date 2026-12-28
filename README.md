@@ -20,7 +20,7 @@ Node >=18 (tests, via package.json type=module) and any modern browser
 (Canvas + ES modules). No dependencies, no build step.
 
 ## Test
-`node tests/test.mjs` — 99 executable acceptance checks (determinism,
+`node tests/test.mjs` — 100 executable acceptance checks (determinism,
 connectivity, combat, FOV, loot, boss, death, gacha economy caps,
 percentage defence, snipe line-of-sight, 18-room floors), exit code 0 = all pass.
 `node tests/balance.mjs` — greedy-bot balance regression (3 seeds x 10 floors;

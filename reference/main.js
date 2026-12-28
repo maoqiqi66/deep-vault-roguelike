@@ -1,8 +1,22 @@
 import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState, floorGuide } from './core.js';
 import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif, jobSpritesReady, onJobSpritesReady } from './sprites.js';
-const BUILD = 'v2026.12.28-2225'; // visible build tag: if this is not on the start screen, it is a cached old page
+const BUILD = 'v2026.12.28-2245'; // visible build tag: if this is not on the start screen, it is a cached old page
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
+
+// Every fresh run / job draw gets a brand-new seed. The seeded RNG still
+// makes a given seed reproducible (tests, balance bot, shared seeds), but
+// the start screen must never boot from one fixed seed -- that made the
+// slot reveal the same predetermined job on every visit.
+function freshSeed() {
+  let seed;
+  do {
+    seed = (globalThis.crypto && crypto.getRandomValues)
+      ? crypto.getRandomValues(new Uint32Array(1))[0] % 1000000000
+      : Math.floor(Math.random() * 1e9);
+  } while (typeof state !== 'undefined' && state && seed === state.seed);
+  return seed;
+}
 
 const cv = document.getElementById('game'), ctx = cv.getContext('2d');
 // Phone: same 24x16 view at 32px tiles (768x512) instead of 1152x768.
@@ -909,11 +923,20 @@ function showStartScreen() {
   sc.drawImage(spriteCanvas('guidecat'), 4, 2, 182, 182);
   $('startdraw').onclick = drawJobAnimation;
   if (save) $('resumesave').onclick = () => resumeSave(save);
-  $('startnewseed').onclick = () => newRun(Math.floor(Math.random() * 1e9));
+  $('startnewseed').onclick = () => newRun(freshSeed());
 }
 let jobDrawing = false, slotJobId = null;
 async function drawJobAnimation() {
   if (jobDrawing) return; jobDrawing = true;
+  // True random draw: clicking 开始/重新抽职业 rolls a fresh seed right
+  // now, so the job (and the whole dungeon) differs run to run. The slot
+  // animation then reveals this run's job. Resuming a save never goes
+  // through here, so a saved job is untouched.
+  state = createGame(freshSeed()); seedInput.value = state.seed;
+  particles = []; floaters = []; clearPath(); anim = null; facing = 1;
+  confirmed = false; afterimages = []; deathCounted = false;
+  hudSig = {}; minimapKey = ''; minimapShownKey = ''; chaseWarnedFloor = 0; prevTotals = null;
+  renderHud();
   sfx('cardSR');
   overlayCard.className = 'startscreen';
   overlayCard.innerHTML = `<p style="letter-spacing:3px;color:#b8ae94">团团正在把职业贴纸贴好……</p>`;
@@ -975,9 +998,9 @@ function newRun(seed) {
 }
 function readSeed() {
   const raw = seedInput.value.trim();
-  if (raw === '') return Math.floor(Math.random() * 1e9);
+  if (raw === '') return freshSeed();
   const n = parseInt(raw, 10);
-  return Number.isNaN(n) ? Math.floor(Math.random() * 1e9) : (n >>> 0);
+  return Number.isNaN(n) ? freshSeed() : (n >>> 0);
 }
 
 const KEYS = { ArrowUp:[0,-1], w:[0,-1], ArrowDown:[0,1], s:[0,1], ArrowLeft:[-1,0], a:[-1,0], ArrowRight:[1,0], d:[1,0] };
@@ -996,7 +1019,7 @@ addEventListener('keydown', e => {
   else if (['1','2','3'].includes(k)) useSkill(+k - 1);
 });
 $('new').onclick = () => newRun(readSeed());
-$('random').onclick = () => newRun(Math.floor(Math.random() * 1e9));
+$('random').onclick = () => newRun(freshSeed());
 $('potion').onclick = e => doAct({ type: 'potion' }, e.currentTarget);
 $('descend').onclick = e => doAct({ type: 'descend' }, e.currentTarget);
 $('wait').onclick = () => doAct({ type: 'wait' });
@@ -1196,5 +1219,5 @@ cv.addEventListener('pointerdown', e => {
   goToTile(tx, ty);
 });
 
-newRun(20261228);
+newRun(freshSeed());
 queueDraw();

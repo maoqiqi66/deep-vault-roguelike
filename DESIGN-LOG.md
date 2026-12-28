@@ -73,3 +73,5 @@ card-reveal modal, settlement overlay. 51 tests pass.
   damage is spike traps / the new ranged archer), dismissible and
   re-openable via the "本层介绍" button, also logged to the chronicle.
   99 tests pass.
+
+- v2026.12.28-2245: job draw truly random -- boot seed and every 开始/重新抽职业 click roll a fresh crypto seed (was fixed seed 20261228, same job every visit); seeded reproducibility kept for explicit seeds/tests. 100 tests pass.

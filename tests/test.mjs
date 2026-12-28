@@ -272,6 +272,11 @@ ok('each embedded texture under 60KB base64 (fast decode)',
   embedded.every(m => m[1].length < 60000));
 ok('slot waits for texture decode (jobSpritesReady gate)',
   readFileSync(new URL('../reference/main.js', import.meta.url), 'utf8').includes('await Promise.race([jobSpritesReady'));
+const mainSrcEarly = readFileSync(new URL('../reference/main.js', import.meta.url), 'utf8');
+ok('job draw is truly random (fresh seed per draw, no fixed boot seed)',
+  mainSrcEarly.includes('state = createGame(freshSeed())') &&
+  mainSrcEarly.includes('newRun(freshSeed());') &&
+  !mainSrcEarly.includes('newRun(20261228)'));
 
 // 18. DSH balance pass: no farming, % defence, snipe LOS, true numbers
 function gameWithJob(jobId) { for (let sd = 1; sd < 500; sd++) { const g = createGame(sd * 37); if (g.player.job.id === jobId) return g; } throw new Error(jobId); }
