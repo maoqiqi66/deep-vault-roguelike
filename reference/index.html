@@ -4,7 +4,7 @@
 <title>Deep Vault — Roguelike Dungeon</title>
 <link rel="stylesheet" href="style.css"></head>
 <body>
-<header><h1>⚔️ DEEP VAULT</h1><p>Descend 30 floors · slay the Vault Warden · death is permanent</p></header>
+<header><h1>⚔️ DEEP VAULT</h1><p>30层意识地牢 · 抽热梗卡加点 · 团团在入口等你 · death is permanent</p></header>
 <div id="hud"></div>
 <div id="bossbar" hidden><span>👑 VAULT WARDEN</span><div class="bar"><i id="bossfill"></i></div></div>
 <main id="layout">
@@ -13,6 +13,8 @@
     <div id="overlay" hidden><div id="overlay-card"></div></div>
   </section>
   <aside id="side">
+    <div class="panel" id="guidepanel"><h2>🐱 团团 · 新手向导（？）</h2><div id="guide"><canvas id="guidecat" width="72" height="72"></canvas><div id="guidebubble">团团蹲在入口边，假装没在看你。</div></div><div id="guidemeta"></div></div>
+    <div class="panel"><h2>🗺️ Minimap · 小地图</h2><canvas id="minimap" width="288" height="192"></canvas></div>
     <div class="panel"><h2>🎭 Job · 职业</h2><div id="job"></div></div>
     <div class="panel"><h2>🎰 Meme Gacha · 抽卡加点</h2><div id="build"></div></div>
     <div class="panel"><h2>🎒 Equipment</h2><div id="equip"></div></div>
@@ -20,7 +22,7 @@
       <span>🧙 you</span><span>🐀 rat</span><span>👺 goblin</span><span>💀 skeleton</span>
       <span>🏹 archer</span><span>👹 orc</span><span>👻 wraith</span><span>👑 boss</span>
       <span>🧪 potion</span><span>🪙 gold</span><span>🗡️ weapon</span><span>🛡️ armor</span>
-      <span>✨ stairs</span><span>⚠️ trap</span></div></div>
+      <span>✨ stairs</span><span>⚠️ trap</span><span>🎁 chest 宝箱</span><span>🐱 tuantuan 团团</span></div></div>
     <div class="panel grow"><h2>📜 Chronicle</h2><div id="log"></div></div>
   </aside>
 </main>
@@ -32,13 +34,13 @@
   <button id="random">🎲 New seed</button>
   <button id="potion">🧪 Potion (Q)</button>
   <button id="descend">⬇ Descend (&gt;)</button>
-  <button id="wait">⏳ Wait (.)</button>
+  <button id="wait">⏳ Wait (.)</button><button id="dodge">💨 闪避 Dodge (Space)</button><button id="chest">🎁 开宝箱 (F)</button>
   <button id="mute">🔊 Sound</button>
 </div>
 <div id="pad">
   <span></span><button data-d="0,-1" aria-label="up">▲</button><span></span>
   <button data-d="-1,0" aria-label="left">◀</button><button data-d="0,1" aria-label="down">▼</button><button data-d="1,0" aria-label="right">▶</button>
 </div>
-<p class="help">Move / bump-attack: WASD, arrows, hold pad, or tap a lit tile to pathfind · Q potion · &gt; descend · . wait · 1/2/3 job skills · G draw card · R restart same seed. Dim tiles are remembered; only torch-lit tiles are visible now.</p>
+<p class="help">Move / bump-attack: WASD, arrows, hold pad, or tap a lit tile to pathfind · Q potion · &gt; descend · . wait · 1/2/3 job skills · G draw card · Space dodge · F open chest · R restart same seed. Dim tiles are remembered; only torch-lit tiles are visible now.</p>
 <script type="module" src="main.js"></script>
 </body></html>

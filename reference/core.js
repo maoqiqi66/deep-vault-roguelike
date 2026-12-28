@@ -1,7 +1,7 @@
 // Deep Vault — deterministic roguelike core. No DOM, no dependencies.
 // Shared by the browser build (main.js) and the Node test suite (tests/test.mjs).
 
-export const W = 48, H = 32;
+export const W = 72, H = 48;
 export const MAX_FLOOR = 30;
 export const T = { WALL: 0, FLOOR: 1, STAIRS: 2, TRAP: 3 };
 
@@ -57,7 +57,15 @@ const CARD_DEFS = [
  ['Mewing','Mewing','🤫','N'],['Gyatt','Gyatt','🍑','SR'],['Based','Based','😎','R'],
  ['Gigachad','Gigachad','💪','SSR'],['Slay','Slay','💅','SR'],['锦鲤附体','Koi Possessed','🎏','UR'],
 ];
-export const CARD_POOL = CARD_DEFS.map(([name,en,emoji,rarity],i)=>({id:i,name,en,emoji,rarity,points:RARITY[rarity].points}));
+const CARD_STATS=['atk','def','hp','crit','speed','luck'];
+const CARD_STAT_LABEL={atk:'攻击',def:'防御',hp:'生命上限',crit:'暴击',speed:'闪避',luck:'幸运'};
+export const CARD_POOL = CARD_DEFS.map(([name,en,emoji,rarity],i)=>{
+  const stat=CARD_STATS[i%CARD_STATS.length];
+  const amount=rarity==='UR'?3:rarity==='SSR'?2:1;
+  const flavor=['这张卡在你手里发烫，像有人在梦外轻轻敲了敲。','卡面边缘有细小的铃铛纹，团团假装没看见。','你听见很远的心跳声，和卡面一起亮了一下。','梗是假的，数值是真的，先活下去再说。'][i%4];
+  return {id:i,name,en,emoji,rarity,points:RARITY[rarity].points,stat,amount,statLabel:CARD_STAT_LABEL[stat],flavor,
+    effectText:`${CARD_STAT_LABEL[stat]} +${amount}（立刻生效）`};
+});
 
 // 7 starting jobs, drawn at random from the run seed.
 export const JOBS = [
@@ -108,8 +116,8 @@ function genFloor(rng, floor) {
   const grid = Array.from({ length: H }, () => Array(W).fill(T.WALL));
   const rooms = [];
   let tries = 0;
-  while (rooms.length < 11 && tries++ < 300) {
-    const w = 5 + Math.floor(rng() * 7), h = 4 + Math.floor(rng() * 5);
+  while (rooms.length < 18 && tries++ < 600) {
+    const w = 6 + Math.floor(rng() * 8), h = 5 + Math.floor(rng() * 6);
     const x = 1 + Math.floor(rng() * (W - w - 2)), y = 1 + Math.floor(rng() * (H - h - 2));
     if (rooms.some(r => x < r.x + r.w + 1 && x + w + 1 > r.x && y < r.y + r.h + 1 && y + h + 1 > r.y)) continue;
     rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1) });
@@ -152,17 +160,21 @@ function populate(state) {
   const cells = freeCells(state);
   const pick = () => cells.length ? cells.splice(Math.floor(rng() * cells.length), 1)[0] : null;
   const pool = ENEMY_TYPES.filter(e => e.minFloor <= floor);
-  const n = Math.min(6 + floor * 2, 18);
+  const n = Math.min(10 + floor * 2, 30);
   for (let i = 0; i < n && cells.length; i++) {
     const base = pool[Math.floor(rng() * pool.length)], c = pick();
     const scale = 1 + (floor - 1) * 0.14;
     state.enemies.push({ ...base, x: c.x, y: c.y, maxHp: Math.round(base.hp * scale),
       hp: Math.round(base.hp * scale), atk: base.atk + Math.floor((floor - 1) / 3), awake: false });
   }
-  if (floor % 5 === 0 && cells.length) { // Boss every 5th floor guards the stairs room area
+  if (floor % 5 === 0 && cells.length) {
     const c = pick();
-    state.enemies.push({ kind: 'boss', name: 'Vault Warden', glyph: 'B', x: c.x, y: c.y,
-      maxHp: 60 + floor * 9, hp: 60 + floor * 9, atk: 7 + Math.floor(floor * 0.7), def: 3, xp: 120, ranged: 0, awake: false });
+    const bossDef = floor===10 ? {bossType:'cerberus',name:'地狱三头犬 · 焦虑/失眠/拖延'}
+      : floor===20 ? {bossType:'demon',name:'恶魔管家 · 契约执事'}
+      : floor===30 ? {bossType:'tuantuan',name:'团团 · 造梦者（最终Boss）'}
+      : {bossType:'warden',name:'Vault Warden'};
+    state.enemies.push({ kind: 'boss', ...bossDef, glyph: 'B', x: c.x, y: c.y,
+      maxHp: 60 + floor * 9, hp: 60 + floor * 9, atk: 7 + Math.floor(floor * 0.7), def: 3, xp: 120, ranged: floor===20?5:0, awake: false });
   }
   const loot = [];
   for (let i = 0; i < 3 && cells.length; i++) loot.push({ ...pick(), type: 'potion', name: 'Healing Potion' });
@@ -171,6 +183,7 @@ function populate(state) {
   if (cells.length) loot.push({ ...pick(), type: 'weapon', ...WEAPONS[wi] });
   const ai = Math.min(ARMORS.length - 1, Math.floor(rng() * (1 + floor)));
   if (cells.length) loot.push({ ...pick(), type: 'armor', ...ARMORS[ai] });
+  for (let i = 0; i < 3 && cells.length; i++) loot.push({ ...pick(), type: 'chest', name: '宝藏箱', tier: i===0?'gold':'wood' });
   state.items = loot;
 }
 
@@ -182,7 +195,7 @@ export function createGame(seed = 12345) {
               weapon: WEAPONS[0], armor: ARMORS[0], kills: 0,
               shards: 12, skillPoints: 0, luck: 0, pity: 0, cards: [], job: null,
               bonus: { atk: 0, def: 0, hp: 0, crit: 0, speed: 0 }, cooldowns: [0,0,0], temp: { atk:0, def:0, speed:0, turns:0 } },
-    enemies: [], items: [], grid: null, explored: new Set(), visible: new Set(),
+    enemies: [], items: [], grid: null, explored: new Set(), visible: new Set(), deaths:0, wallHits:0, idleTurns:0, lastDir:[1,0], dodgeCd:0, invuln:0, guideUsed:new Set(), guideLine:'', bossTauntIdx:0,
   };
   const job = JOBS[Math.floor(rng() * JOBS.length)];
   state.player.job = job; state.player.luck = job.luck;
@@ -191,6 +204,7 @@ export function createGame(seed = 12345) {
   state.player.potions += job.potions || 0;
   enterFloor(state, 1);
   log(state, `You are the ${job.name} (${job.en}). ${job.desc}`);
+  log(state, '你在一座地牢里醒来，耳边有很轻的铃铛声。团团蹲在入口边，装作只是个新手向导。');
   log(state, 'Descend 30 floors, draw meme cards for skill points, and slay the floor-30 Warden to win.');
   return state;
 }
@@ -203,6 +217,13 @@ function enterFloor(state, floor) {
   state.explored = new Set();
   populate(state);
   computeFOV(state);
+  const story = floor===10?'第10层：三声低吼从黑暗里叠在一起。团团小声说：「它以前很听话的。」'
+    : floor===20?'第20层：墙上挂着探视木牌，字迹被雾气泡花了。恶魔管家在等你签一份沉睡契约。'
+    : floor===30?'第30层：王座上坐着团团，皇冠戴歪了。她笑着说：「终于走到我面前啦，勇者。」'
+    : floor>=21?'空气里有消毒水的味道，远处像有人在喊你的名字。'
+    : floor>=11?'墙面浮出心电图一样的纹路，一跳，一跳，和你的心跳重合。'
+    : floor>1?'怪物们的怪话越来越多，好像这座地牢在偷偷记着什么。':null;
+  if (story) log(state, story);
 }
 
 export function log(state, msg) { state.log.push(msg); if (state.log.length > 60) state.log.shift(); }
@@ -277,15 +298,27 @@ export function hasLOS(state,x0,y0,x1,y1){ // Bresenham, walls between block
     const e2=2*err; if(e2>=dy){err+=dy;x+=sx;} if(e2<=dx){err+=dx;y+=sy;} }
   return true;
 }
+const MONSTER_LINES=['心跳声好吵……你听见了吗？','外面好像有人喊你名字，我没听清。','她守了你好久，你还往下走？','这地牢怎么有股药味，呛死我了。','滴答、滴答，谁在数你的心跳？','枕边有只猫在叫，吵得我睡不着。','睡吧睡吧，外面多累啊。','造梦者说，不能让你轻易醒来。','你的记忆碎片，味道像夜宵。','别打我，我只是梦里的路人甲。'];
+function monsterLine(state,e){ return `${e.name}：「${MONSTER_LINES[Math.floor(state.rng()*MONSTER_LINES.length)]}」`; }
+export const BOSS_TAUNTS=['喵哈哈！这走位，连我都替你捏把汗！','歪卡歪成这样，还敢说自己幸运值高？','第几次死啦？我的尾巴都勾累了喵。','血量见底还不喝药，你是想和我比谁更头铁？','撞墙啦！这面墙是我亲手砌的，疼不疼？','闪避冷却好了吗？没好就乖乖吃我一爪。','你抽的卡我都记得，N卡多得能糊墙了。','再不醒来，现实里的我就要踩你脸啦！','打得不错嘛……但离醒来还差一点点哦。','别怕，嘲笑你是我的战术，拉你醒来才是目的喵。','你那边的手抖什么？屏幕外的我都看见了。','三十层都走到了，还差最后一下，别睡过去。'];
+function bossTaunt(state,e){
+  if(e.bossType==='cerberus') return '地狱三头犬三颗头一起吼：「焦虑烧起来了！今晚别想睡！拖延冻住你！」';
+  if(e.bossType==='demon') return '恶魔管家推了推眼镜：「契约上写得很清楚——你得再睡一会儿。」';
+  if(e.bossType==='tuantuan'){ const line=BOSS_TAUNTS[state.bossTauntIdx++ % BOSS_TAUNTS.length]; return `团团：「${line}」`; }
+  return 'Vault Warden：「No one leaves the Deep Vault.」';
+}
 function enemyTurn(state) {
   const p = state.player, dist = distField(state);
   for (const e of [...state.enemies]) {
     if (state.over) return;
     const d = dist[e.y][e.x];
-    if (d <= 8) e.awake = true;
+    if (d <= 8 && !e.awake) { e.awake = true;
+      if (e.kind==='boss') log(state, bossTaunt(state,e));
+      else if (state.rng()<0.35) log(state, monsterLine(state,e));
+    }
     if (!e.awake) continue;
     const manhattan = Math.abs(e.x - p.x) + Math.abs(e.y - p.y);
-    const dodged = state.rng() * 100 < Math.min(50, (p.bonus.speed + p.temp.speed) * 2);
+    const dodged = state.invuln>0 || state.rng() * 100 < Math.min(50, (p.bonus.speed + p.temp.speed) * 2);
     if (manhattan === 1) {
       if (dodged) log(state, `You dodge the ${e.name}!`);
       else { const dealt = damage(state, p, e.atk, p.armor.def + p.bonus.def + p.temp.def);
@@ -303,15 +336,31 @@ function enemyTurn(state) {
       }
       if (best) { e.x = best[0]; e.y = best[1]; }
     }
-    if (p.hp <= 0) { p.hp = 0; state.over = true; log(state, `You died on floor ${state.floor} with ${p.gold} gold and ${p.kills} kills. Press R to try again.`); return; }
+    if (p.hp <= 0) { p.hp = 0; state.over = true; state.deaths++; log(state, `You died on floor ${state.floor} with ${p.gold} gold and ${p.kills} kills. Press R to try again.`); return; }
   }
 }
 
+export function openChest(state, chest) {
+  const p = state.player;
+  const i = state.items.indexOf(chest); if (i<0) return null;
+  state.items.splice(i,1);
+  const roll = state.rng();
+  let reward;
+  if (chest.tier==='gold' || roll<0.3) { p.skillPoints+=2; reward='技能点 +2'; }
+  else if (roll<0.6) { p.shards+=10; reward='抽卡碎片 +10（够抽一次）'; }
+  else if (roll<0.8) { p.luck+=1; reward='幸运 +1'; }
+  else { p.potions+=1; reward='药水 +1'; }
+  state.lastChest = { tier: chest.tier, reward };
+  log(state, `🎁 打开${chest.tier==='gold'?'金宝箱':'宝藏箱'}：${reward}。箱底刻着小字：「给还没醒的人。」`);
+  return reward;
+}
 function pickup(state) {
   const p = state.player;
   const i = state.items.findIndex(it => it.x === p.x && it.y === p.y);
   if (i < 0) return;
-  const it = state.items.splice(i, 1)[0];
+  const it = state.items[i];
+  if (it.type === 'chest') { openChest(state, it); return; }
+  state.items.splice(i, 1);
   if (it.type === 'potion') { p.potions++; log(state, 'Picked up a Healing Potion (Q to drink).'); }
   else if (it.type === 'gold') { p.gold += it.amount; log(state, `Picked up ${it.amount} gold.`); }
   else if (it.type === 'weapon') {
@@ -327,6 +376,10 @@ function afterPlayerAction(state) {
   state.turn++;
   const p = state.player;
   p.cooldowns = p.cooldowns.map(c => Math.max(0, c - 1));
+  state.dodgeCd = Math.max(0, state.dodgeCd - 1);
+  if (state.invuln > 0) state.invuln--;
+  const fb = state.enemies.find(e=>e.bossType==='tuantuan' && e.awake);
+  if (fb && state.turn % 4 === 0) log(state, bossTaunt(state, fb));
   if (p.temp.turns > 0 && --p.temp.turns === 0) { p.temp.atk = p.temp.def = p.temp.speed = 0; }
   if (p.job && p.job.regen && state.turn % 20 === 0 && p.hp > 0 && p.hp < p.maxHp) { p.hp++; log(state, '躺平回血 +1 HP.'); }
   computeFOV(state);
@@ -338,7 +391,25 @@ function afterPlayerAction(state) {
 export function act(state, action) {
   if (state.over) return false;
   const p = state.player;
-  if (action.type === 'wait') { afterPlayerAction(state); return true; }
+  if (action.type === 'wait') { state.idleTurns++; afterPlayerAction(state); return true; }
+  if (action.type === 'openChest') {
+    const chest = state.items.find(it=>it.type==='chest' && Math.abs(it.x-p.x)+Math.abs(it.y-p.y)<=1);
+    if (!chest) { log(state,'附近没有宝箱。走近宝藏点再点它。'); return false; }
+    openChest(state, chest); afterPlayerAction(state); return true;
+  }
+  if (action.type === 'dodge') {
+    if (state.dodgeCd>0) { log(state,`闪避冷却中（${state.dodgeCd}回合）。`); return false; }
+    const [dx,dy] = state.lastDir; let moved=0;
+    for (let step=0; step<2; step++) {
+      const nx=p.x+dx, ny=p.y+dy;
+      if (!passable(state,nx,ny) || enemyAt(state,nx,ny)) break;
+      p.x=nx; p.y=ny; moved++;
+    }
+    if (!moved) { log(state,'身后是墙，闪不开。'); state.wallHits++; return false; }
+    state.dodgeCd=4; state.invuln=2; state.idleTurns=0;
+    log(state,'💨 闪避翻滚！残影留在原地，下一次伤害会被躲开。');
+    pickup(state); afterPlayerAction(state); return true;
+  }
   if (action.type === 'potion') {
     if (p.potions <= 0) { log(state, 'No potions left!'); return false; }
     if (p.hp >= p.maxHp) { log(state, 'Already at full health.'); return false; }
@@ -363,9 +434,20 @@ export function act(state, action) {
     for (const [r, w] of weights) { if ((roll -= w) <= 0) { rarity = r; break; } }
     const pool = CARD_POOL.filter(c => c.rarity === rarity);
     const card = pool[Math.floor(state.rng() * pool.length)];
+    const isNew = !p.cards.includes(card.id);
+    const before = card.stat==='luck' ? p.luck : p.bonus[card.stat];
+    if (card.stat==='luck') p.luck += card.amount;
+    else { p.bonus[card.stat] += card.amount;
+      if (card.stat==='hp') { p.maxHp += card.amount*6; p.hp = Math.min(p.maxHp, p.hp + card.amount*6); } }
+    const after = card.stat==='luck' ? p.luck : p.bonus[card.stat];
+    let dupBonus = 0;
+    if (!isNew) { dupBonus = 3; p.shards += dupBonus; }
     p.cards.push(card.id); p.skillPoints += card.points; state.lastCard = card;
     p.pity = (rarity === 'SSR' || rarity === 'UR') ? 0 : p.pity + 1;
-    log(state, `Drew [${rarity}] ${card.emoji} ${card.name} (${card.en}) — +${card.points} skill points!`);
+    state.lastDraw = { card, isNew, dupBonus, before, after,
+      collection: new Set(p.cards).size, pity: p.pity, skillPoints: p.skillPoints, shards: p.shards,
+      suggestion: card.points>=5 ? '点数多，先加攻击或幸运' : p.hp < p.maxHp*0.4 ? '血量偏低，建议先加生命' : '先补最弱属性，或攒着等Boss层' };
+    log(state, `Drew [${rarity}] ${card.emoji} ${card.name} (${card.en}) — ${card.effectText}，+${card.points} skill points!`);
     return true;
   }
   if (action.type === 'allocate') {
@@ -410,8 +492,8 @@ export function act(state, action) {
     const nx = p.x + action.dx, ny = p.y + action.dy;
     const e = enemyAt(state, nx, ny);
     if (e) { playerAttack(state, e); if (!state.over) afterPlayerAction(state); return true; }
-    if (!passable(state, nx, ny)) return false;
-    p.x = nx; p.y = ny;
+    if (!passable(state, nx, ny)) { state.wallHits++; return false; }
+    p.x = nx; p.y = ny; state.lastDir=[action.dx,action.dy]; state.idleTurns=0;
     if (state.grid[ny][nx] === T.TRAP) {
       const dealt = 3 + state.floor; p.hp -= dealt;
       log(state, `A spike trap! You take ${dealt} damage.`);
@@ -426,6 +508,6 @@ export function act(state, action) {
 }
 
 export function serialize(state) {
-  const { rng, explored, visible, ...rest } = state;
+  const { rng, explored, visible, guideUsed, ...rest } = state;
   return JSON.stringify({ ...rest, explored: [...explored] });
 }

@@ -9,7 +9,7 @@
   floors, win at floor 10. Free model (Onysoft qwen3-coder-480b, cost $0)
   consulted for an acceptance checklist; adopted connectivity/FOV/boss items,
   verified by the test suite rather than trusted.
-- v3: 38 executable tests written against acceptance criteria; all pass.
+- v3: 49 executable tests written against acceptance criteria; all pass.
   Playtest notes: default seed gives a fair floor 1; potions drop 25% on kill
   to soften expert difficulty; gear only auto-equips when strictly better.
 
@@ -30,4 +30,12 @@ rarity weights (off-banner job has pity). 7 starting jobs drawn from seed
 each 3 active skills (1/2/3, cooldowns) and a distinct normal-attack
 projectile. Presentation: procedural pixel sprites, camera follow, particles,
 floaters, shake, synthesized SFX, floor themes, equipment/build panels,
-card-reveal modal, settlement overlay. 38 tests pass.
+card-reveal modal, settlement overlay. 49 tests pass.
+
+- v4 fine edition: 72x48 map + minimap, treasure chests, dodge-roll with
+  afterimages/invulnerability, job-confirmation page, card draws apply a
+  concrete stat effect immediately with full feedback (before/after,
+  collection, pity, suggestion, in-modal allocation), 7 distinct job
+  sprites, Cerberus/Demon Butler/Tuantuan bosses, story foreshadowing in
+  monster/boss lines, Tuantuan guide with 100 non-repeating fourth-wall
+  lines across 10 player-behaviour categories. 49 tests pass.

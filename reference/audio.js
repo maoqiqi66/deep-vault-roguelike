@@ -29,6 +29,14 @@ export function sfx(name) {
     case 'trap': tone(900, 0.12, 'sawtooth', 0.06, -700); break;
     case 'boss': tone(98, 0.5, 'sawtooth', 0.09); tone(147, 0.5, 'sawtooth', 0.07, 0, 0.1); break;
     case 'die': tone(300, 0.7, 'triangle', 0.08, -240); break;
+    case 'dodge': tone(900,0.16,'sine',0.05,-650); break;
+    case 'chest': [659,880,1174].forEach((f,i)=>tone(f,0.14,'triangle',0.06,0,i*0.08)); break;
+    case 'cardN': tone(523,0.12,'square',0.04); break;
+    case 'cardR': [523,784].forEach((f,i)=>tone(f,0.12,'square',0.045,0,i*0.08)); break;
+    case 'cardSR': [523,659,784].forEach((f,i)=>tone(f,0.14,'square',0.05,0,i*0.08)); break;
+    case 'cardSSR': [523,659,784,1046].forEach((f,i)=>tone(f,0.16,'square',0.055,0,i*0.09)); break;
+    case 'cardUR': [523,659,784,1046,1318,1568].forEach((f,i)=>tone(f,0.2,'square',0.06,0,i*0.1)); break;
+    case 'guide': tone(1046,0.09,'sine',0.035); tone(1318,0.1,'sine',0.03,0,0.07); break;
     case 'win': [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.22, 'square', 0.06, 0, i * 0.13)); break;
   }
 }

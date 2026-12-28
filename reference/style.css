@@ -62,3 +62,33 @@ input{background:#1a1626;color:#f0c75e;border:1px solid #5a4a8a;border-radius:8p
 .gcard.SSR{border-color:#f0c75e;box-shadow:0 0 44px #f0c75e88}
 .gcard.UR{border-color:#ff3b6b;box-shadow:0 0 60px #ff3b6baa;background:linear-gradient(160deg,#4a1230,#1c0a24)}
 #cardbox button{margin-top:16px;padding:10px 26px}
+
+/* Fine edition */
+#guide{display:flex;gap:10px;align-items:center}
+#guidecat{width:72px;height:72px;flex:0 0 72px;background:radial-gradient(circle at 50% 35%,#3a2c66,#14111f 72%);border:1px solid #5a4a8a;border-radius:14px;cursor:pointer}
+#guidebubble{background:#fffaf0;color:#3a2f1c;border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.65;position:relative;flex:1}
+#guidebubble:before{content:"";position:absolute;left:-7px;top:28px;border:7px solid transparent;border-right-color:#fffaf0;border-left:0}
+#guidemeta{color:#8a8068;font-size:11.5px;margin-top:6px}
+#minimap{width:100%;height:auto;background:#050408;border:1px solid #3a3157;border-radius:10px;image-rendering:pixelated}
+.jobconfirm{max-width:640px;text-align:left}
+.jobconfirm .portrait{float:left;width:168px;height:168px;margin:0 18px 10px 0;background:radial-gradient(circle at 50% 35%,#4a3578,#14111f 74%);border:2px solid #f0c75e;border-radius:18px;image-rendering:pixelated}
+.jobconfirm h2{font-size:30px;margin:2px 0;color:#f0c75e}
+.jobconfirm .tag{display:inline-block;background:#f0c75e;color:#16102a;font-weight:800;border-radius:99px;padding:3px 11px;font-size:12px}
+.jobconfirm .stat{display:grid;grid-template-columns:44px 1fr 28px;gap:8px;align-items:center;margin:5px 0;font-size:13px;color:#cfc6a8}
+.jobconfirm .bar{height:8px;background:#0d0b14;border:1px solid #3a3157;border-radius:99px;overflow:hidden}
+.jobconfirm .bar i{display:block;height:100%;background:linear-gradient(90deg,#b8862e,#f0c75e)}
+.jobconfirm .skill{background:#0e0c1a;border:1px solid #342a52;border-radius:10px;padding:8px 11px;margin:6px 0;font-size:13px;line-height:1.55;clear:both}
+.jobconfirm .confirmbtn{width:100%;margin-top:14px;padding:13px;font-size:16px;font-weight:800;background:linear-gradient(#f3d896,#d9ae57);color:#2a1d05;border-color:#f0c75e}
+.gcard{position:relative;overflow:hidden;text-align:center}
+.gcard:before{content:"";position:absolute;inset:8px;border:1px solid #f0c75e55;border-radius:12px;pointer-events:none}
+.gcard .no{color:#8a8068;font-size:11px;letter-spacing:2px}
+.gcard .stars{color:#f0c75e;letter-spacing:3px}
+.gcard .effect{margin-top:10px;background:#0e0c1acc;border:1px solid #5a4a8a;border-radius:10px;padding:8px;font-weight:800;color:#7ee08a}
+.gcard .flavor{color:#b8ae94;font-size:12px;line-height:1.6;margin-top:8px}
+.cardfeedback{max-width:520px;margin:14px auto 0;background:#14111fee;border:1px solid #5a4a8a;border-radius:14px;padding:14px 18px;text-align:left;line-height:1.85;font-size:14px}
+.cardfeedback .gain{color:#7ee08a;font-weight:800}
+.cardfeedback .alloc{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
+.cardfeedback .alloc button{padding:7px 4px;font-size:12.5px}
+@media(max-width:900px){.jobconfirm .portrait{float:none;display:block;margin:0 auto 12px}.cardfeedback .alloc{grid-template-columns:1fr 1fr}}
+#overlay{position:fixed;inset:0;z-index:30;overflow-y:auto;padding:18px 12px;align-items:flex-start}
+#overlay-card{margin:auto;max-width:min(680px,94vw);max-height:calc(100vh - 36px);overflow-y:auto}

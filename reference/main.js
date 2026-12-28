@@ -1,5 +1,6 @@
 import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL } from './core.js';
-import { drawSprite } from './sprites.js';
+import { drawSprite, spriteCanvas } from './sprites.js';
+import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
 const cv = document.getElementById('game'), ctx = cv.getContext('2d');
@@ -7,7 +8,7 @@ const TS = 48, VIEW_W = cv.width / TS, VIEW_H = cv.height / TS; let camX = 0, ca
 const $ = id => document.getElementById(id);
 const hud = $('hud'), logEl = $('log'), seedInput = $('seed'), equipEl = $('equip');
 const overlay = $('overlay'), overlayCard = $('overlay-card');
-let state, facing = 1, anim = null, particles = [], floaters = [], shake = 0, pathQueue = [], projectiles = [];
+let state, facing = 1, anim = null, particles = [], floaters = [], shake = 0, pathQueue = [], projectiles = [], afterimages = [], confirmed = false, guideTimer = 0;
 
 // Floor themes (presentation only): [wallTop, wallFace, floorA, floorB, dim]
 const THEMES = [
@@ -18,6 +19,30 @@ const THEMES = [
 ];
 const theme = () => THEMES[state.floor >= 26 ? 3 : state.floor >= 16 ? 2 : state.floor >= 8 ? 1 : 0];
 const hash = (x, y) => ((x * 73856093) ^ (y * 19349663) ^ (state.floor * 83492791)) >>> 0;
+const GUIDE_CATS = Object.fromEntries(TUANTUAN_LINES.map(([name,lines],i)=>[i,{name,lines}]));
+function guideSay(catIdx, forceText) {
+  let text = forceText;
+  if (!text) {
+    const cat = GUIDE_CATS[catIdx]; if (!cat) return;
+    const pool = cat.lines.map((line,i)=>[catIdx+'-'+i,line]).filter(([k])=>!state.guideUsed.has(k));
+    if (!pool.length) return;
+    const [k,line] = pool[Math.floor(Math.random()*pool.length)];
+    state.guideUsed.add(k); text = line;
+  }
+  state.guideLine = text;
+  const bubble = $('guidebubble'); if (bubble) bubble.textContent = '团团：「' + text + '」';
+  const meta = $('guidemeta'); if (meta) meta.textContent = `第四面墙已触发 ${state.guideUsed.size}/100 句 · 每句只说一次`;
+  sfx('guide');
+}
+function guideCheck(before) {
+  const p = state.player, hour = new Date().getHours();
+  if (state.wallHits >= 3 && state.wallHits % 3 === 0) return guideSay(2);
+  if (state.idleTurns >= 3) { state.idleTurns = 0; return guideSay(0); }
+  if (p.hp <= p.maxHp * 0.3 && p.potions > 0 && Math.random() < 0.5) return guideSay(3);
+  if (state.turn > 20 && p.cooldowns.every(c=>c===0) && Math.random() < 0.12) return guideSay(4);
+  if (hour >= 0 && hour < 5 && Math.random() < 0.08) return guideSay(8);
+  if (before && state.kills === undefined) return;
+}
 
 function snapshot() {
   const m = new Map();
@@ -53,11 +78,14 @@ function feedback(before) {
   if (/potion and recover/.test(newLogs)) { floater(p.x, p.y, '+HP', '#7ee08a'); sfx('potion'); }
   if (/Level up/.test(newLogs)) { floater(p.x, p.y, 'LEVEL UP!', '#b8a6ff'); burst(p.x, p.y, '#b8a6ff', 26); sfx('levelup'); }
   if (/spike trap/.test(newLogs)) sfx('trap');
+  if (/打开.*宝箱/.test(newLogs)) { sfx('chest'); burst(p.x,p.y,'#f0c75e',28); floater(p.x,p.y,'🎁 宝箱!','#f0c75e'); }
+  if (/闪避翻滚/.test(newLogs)) { sfx('dodge'); afterimages.push({x:before.pos.get('player').x,y:before.pos.get('player').y,life:1}); floater(p.x,p.y,'MISS','#67e8f9'); }
   if (state.floor > before.floor) { sfx('stairs'); if (state.floor % 5 === 0) setTimeout(() => sfx('boss'), 350); }
   if (state.won) sfx('win'); else if (state.over) sfx('die');
 }
 
 function doAct(a) {
+  if (!confirmed) return;
   if (state.over && a.type !== 'restart') return;
   const before = snapshot();
   const consumed = act(state, a);
@@ -65,7 +93,7 @@ function doAct(a) {
   if (consumed) {
     anim = { t0: performance.now(), dur: 130, from: before.pos };
     if (a.type === 'move' && state.player.hp >= before.hp) sfx('step');
-    feedback(before);
+    feedback(before); guideCheck(before);
   }
   renderHud();
 }
@@ -100,7 +128,9 @@ function renderHud() {
   document.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => useSkill(+b.dataset.skill));
   const boss = state.enemies.find(e => e.kind === 'boss' && state.visible.has(e.x + ',' + e.y));
   $('bossbar').hidden = !boss;
-  if (boss) $('bossfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
+  if (boss) { $('bossfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
+    $('bossbar').firstChild.textContent = '👑 ' + boss.name + ' '; }
+  drawMinimap(); drawGuideCat();
   logEl.innerHTML = state.log.slice(-14).map(m => `<div>${m}</div>`).join('');
   logEl.scrollTop = logEl.scrollHeight;
   if (state.over) {
@@ -113,7 +143,7 @@ function renderHud() {
          <p>${p.kills} kills · ${p.gold} gold · ${state.turn} turns · seed ${state.seed}</p>
          <button onclick="document.getElementById('new').click()">↻ Retry same seed</button>
          <button onclick="document.getElementById('random').click()">🎲 New seed</button>`;
-  } else overlay.hidden = true;
+  } else if (confirmed) overlay.hidden = true;
 }
 
 function draw(now) {
@@ -141,10 +171,13 @@ function draw(now) {
         ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px, py + TS * .55, TS, 2);
         if (hash(x, y) % 3 === 0) ctx.fillRect(px + TS * .45, py + TS * .72, 2, TS * .24); }
       ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(px, py, TS, 2);
+      if (vis && belowOpen && hash(x+13,y+3)%17===0) { const fl=.7+.3*Math.sin(now/140+x); ctx.fillStyle=`rgba(255,170,60,${.35*fl})`; ctx.beginPath(); ctx.arc(px+TS/2,py+TS*.42,TS*.34,0,7); ctx.fill(); ctx.fillStyle='#ffb347'; ctx.fillRect(px+TS/2-2,py+TS*.30,4,7); ctx.fillStyle='#6a4a12'; ctx.fillRect(px+TS/2-1,py+TS*.42,2,8); }
     } else {
       ctx.fillStyle = vis ? ((x + y) % 2 ? floorA : floorB) : dim;
       ctx.fillRect(px, py, TS, TS);
       if (vis && hash(x, y) % 7 === 0) { ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(px + 4 + hash(y, x) % 10, py + 5 + hash(x, y + 9) % 10, 3, 2); }
+      if (vis && hash(x+31, y+17) % 23 === 0) { ctx.fillStyle='rgba(190,60,80,.20)'; ctx.fillRect(px+3,py+TS-9,TS-6,5); ctx.fillStyle='rgba(240,199,94,.35)'; ctx.fillRect(px+3,py+TS-9,TS-6,1); }
+      if (vis && hash(x+7, y+41) % 29 === 0) { ctx.fillStyle='rgba(0,0,0,.35)'; ctx.fillRect(px+8,py+TS-7,TS-16,2); ctx.fillRect(px+TS/2,py+TS-12,2,6); }
       if (vis && tile === T.STAIRS) {
         const glow = .55 + .35 * Math.sin(now / 380);
         ctx.fillStyle = `rgba(240,199,94,${glow * .28})`; ctx.beginPath();
@@ -174,7 +207,7 @@ function draw(now) {
       ctx.beginPath(); ctx.arc(ex + TS / 2, ey + TS / 2, TS * .85, 0, 7); ctx.fill(); }
     ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath();
     ctx.ellipse(ex + TS / 2, ey + TS - 2, TS * .34, 3.5, 0, 0, 7); ctx.fill();
-    drawSprite(ctx, e.kind, ex + (big ? -3 : 1), ey + (big ? -6 : 0), big ? TS + 6 : TS - 2, e.x > p.x);
+    drawSprite(ctx, e.bossType || e.kind, ex + (big ? -8 : 1), ey + (big ? -12 : 0), big ? TS + 16 : TS - 2, e.x > p.x);
     if (e.hp < e.maxHp) {
       ctx.fillStyle = '#120f18'; ctx.fillRect(ex + 2, ey + TS - 4, TS - 4, 4);
       ctx.fillStyle = '#e06a6a'; ctx.fillRect(ex + 3, ey + TS - 3, (TS - 6) * Math.max(0, e.hp / e.maxHp), 2);
@@ -184,7 +217,9 @@ function draw(now) {
   const breathe = Math.sin(now / 520) * 1.1;
   ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath();
   ctx.ellipse(ppx + TS / 2, ppy + TS - 2, TS * .34, 3.5, 0, 0, 7); ctx.fill();
-  drawSprite(ctx, 'player', ppx + 1, ppy - 1 + breathe * .4, TS - 2, facing < 0);
+  afterimages = afterimages.filter(a=>a.life>0);
+  for (const a of afterimages) { a.life-=.04; drawSprite(ctx, p.job.id, a.x*TS+1, a.y*TS-1, TS-2, facing<0, Math.max(0,a.life*.55)); }
+  drawSprite(ctx, p.job.id, ppx + 1, ppy - 1 + breathe * .4, TS - 2, facing < 0);
   projectiles = projectiles.filter(pr => pr.t < 1);
   ctx.font = `${TS * .72}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const pr of projectiles) { pr.t += .09;
@@ -215,21 +250,62 @@ function draw(now) {
   requestAnimationFrame(draw);
 }
 
+function drawMinimap() {
+  const mm = $('minimap'); if (!mm) return; const c = mm.getContext('2d');
+  const sx = mm.width / W, sy = mm.height / H;
+  c.fillStyle = '#050408'; c.fillRect(0,0,mm.width,mm.height);
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+    const k=x+','+y; if (!state.explored.has(k)) continue;
+    c.fillStyle = state.grid[y][x]===T.WALL ? '#352f45' : state.visible.has(k) ? '#8a8068' : '#4a4238';
+    if (state.grid[y][x]===T.STAIRS) c.fillStyle='#f0c75e';
+    c.fillRect(x*sx,y*sy,Math.ceil(sx),Math.ceil(sy));
+  }
+  for (const it of state.items) if (it.type==='chest' && state.explored.has(it.x+','+it.y)) { c.fillStyle='#ffb347'; c.fillRect(it.x*sx-1,it.y*sy-1,4,4); }
+  for (const e of state.enemies) if (e.kind==='boss' && state.explored.has(e.x+','+e.y)) { c.fillStyle='#ff3b6b'; c.fillRect(e.x*sx-2,e.y*sy-2,6,6); }
+  c.fillStyle='#7ee08a'; c.beginPath(); c.arc(state.player.x*sx+sx/2,state.player.y*sy+sy/2,3.4,0,7); c.fill();
+}
+function drawGuideCat() {
+  const gc = $('guidecat'); if (!gc) return; const c = gc.getContext('2d');
+  c.clearRect(0,0,72,72); c.imageSmoothingEnabled=false;
+  const bob = Math.sin(performance.now()/520)*2;
+  c.drawImage(spriteCanvas('guidecat'), 6, 4+bob, 60, 60);
+}
 function drawCard() {
-  const before = state.player.cards.length;
+  if (!confirmed) return;
+  const shardsBefore = state.player.shards;
   doAct({ type: 'draw' });
-  if (state.player.cards.length === before) return;
-  const c = state.lastCard;
-  sfx(c.rarity === 'SSR' || c.rarity === 'UR' ? 'win' : 'levelup');
-  burst(state.player.x, state.player.y, c.rarity === 'UR' ? '#ff3b6b' : '#f0c75e', 30);
+  if (state.player.shards === shardsBefore) {
+    guideSay(null, `碎片不够啦，需要10个，你只有${shardsBefore}个。去打怪或开宝箱补，别盯着卡池发呆。`);
+    return;
+  }
+  const d = state.lastDraw, c = d.card;
+  sfx('card' + c.rarity);
+  burst(state.player.x, state.player.y, c.rarity === 'UR' ? '#ff3b6b' : '#f0c75e', 34);
+  if (c.rarity==='UR' || c.rarity==='SSR') guideSay(6); else if (c.rarity==='N' && Math.random()<0.4) guideSay(5);
+  const stars = {N:'★',R:'★★',SR:'★★★',SSR:'★★★★',UR:'★★★★★'}[c.rarity];
   $('cardbox').innerHTML =
-    `<div class="gcard ${c.rarity}"><div style="letter-spacing:3px;color:#f0c75e">${c.rarity}</div>` +
+    `<div class="gcard ${c.rarity}"><div class="no">No.${c.id+1}/48 · ${d.isNew?'新卡入图鉴':'重复卡'}</div>` +
+    `<div style="letter-spacing:3px;color:#f0c75e">${c.rarity}</div><div class="stars">${stars}</div>` +
     `<div class="emoji">${c.emoji}</div><div class="cname">${c.name}</div><div class="cen">${c.en}</div>` +
-    `<div class="pts">✨ +${c.points} 技能点</div></div>` +
-    `<button onclick="document.getElementById('cardmodal').hidden=true">收下，去加点</button>`;
+    `<div class="effect">立刻生效：${c.statLabel} ${d.before} → ${d.after}（+${c.amount}）</div>` +
+    `<div class="pts">✨ 技能点 +${c.points}</div><div class="flavor">${c.flavor}</div></div>` +
+    `<div class="cardfeedback">🎉 抽到 <b>${c.rarity} · ${c.name}</b>${d.isNew?'（新卡）':'（重复卡，转化碎片 +'+d.dupBonus+'）'}<br>` +
+    `· 属性变化：<span class="gain">${c.statLabel} +${c.amount}</span>，现在是 ${d.after}<br>` +
+    `· 技能点：<span class="gain">+${c.points}</span>，当前共 <b>${d.skillPoints}</b> 点，可自由加点<br>` +
+    `· 收集进度：${d.collection}/48 · 保底进度：${d.pity}/10 · 剩余碎片：${d.shards}<br>` +
+    `· 团团建议：${d.suggestion}` +
+    `<div class="alloc">${[['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']].map(([k,label])=>`<button data-cardalloc="${k}">${label} +1</button>`).join('')}</div></div>` +
+    `<button onclick="document.getElementById('cardmodal').hidden=true">收下，继续冒险</button>`;
   $('cardmodal').hidden = false;
+  document.querySelectorAll('[data-cardalloc]').forEach(b => b.onclick = () => {
+    const pts = state.player.skillPoints;
+    doAct({ type:'allocate', stat:b.dataset.cardalloc });
+    if (state.player.skillPoints < pts) { sfx('pickup'); b.textContent += ' ✓'; b.disabled = true; }
+  });
+  renderHud();
 }
 function useSkill(i) {
+  if (!confirmed) return;
   const before = snapshot();
   if (act(state, { type: 'skill', index: i })) {
     anim = { t0: performance.now(), dur: 160, from: before.pos };
@@ -242,10 +318,28 @@ function useSkill(i) {
   }
   renderHud();
 }
+function showJobConfirm() {
+  const p = state.player, j = p.job;
+  const stats = [['攻击',5+p.bonus.atk],['防御',3+p.bonus.def],['生命',Math.round(p.maxHp/6)],['暴击',3+p.bonus.crit],['闪避',3+p.bonus.speed],['幸运',5+p.luck]];
+  overlay.hidden = false;
+  overlayCard.className = 'jobconfirm';
+  overlayCard.innerHTML =
+    `<canvas class="portrait" id="jobportrait" width="168" height="168"></canvas>` +
+    `<span class="tag">你抽到的职业</span><h2>${j.emoji} ${j.name}</h2><p>${j.en} · ${j.desc}</p>` +
+    stats.map(([label,v])=>`<div class="stat"><span>${label}</span><span class="bar"><i style="width:${Math.max(4,Math.min(100,v*10))}%"></i></span><b>${v}</b></div>`).join('') +
+    `<div class="skill"><b>普攻</b> · 撞向敌人攻击，弹道是${{ 'night-snack':'旋转面碗','slacker':'甩出去的咸鱼','all-nighter':'抛物线月亮','big-eater':'旋转饭碗','off-banner':'旋转卡牌','stubborn':'嘴炮气泡','lying-flat':'飞枕头'}[j.id]}。Space闪避翻滚，F开宝箱。</div>` +
+    j.skills.map((sk,i)=>`<div class="skill"><b>技能${i+1} ${sk.emoji} ${sk.name}</b>（冷却${sk.cd}回合）· ${sk.desc}</div>`).join('') +
+    `<p>团团蹲在入口边：「看清啦？三十层在下面等你，别一上来就死给我看。」</p>` +
+    `<button class="confirmbtn" id="jobconfirm">我已知晓，开始冒险</button>`;
+  const pc = $('jobportrait').getContext('2d'); pc.imageSmoothingEnabled=false;
+  pc.drawImage(spriteCanvas(j.id), 8, 8, 152, 152);
+  $('jobconfirm').onclick = () => { confirmed = true; overlay.hidden = true; overlayCard.className='';
+    guideSay(null, '好，勇者。点地图或按方向键走动，撞上去就能打怪。宝箱记得开，卡记得抽。'); renderHud(); };
+}
 function newRun(seed) {
   state = createGame(seed); seedInput.value = seed;
-  particles = []; floaters = []; pathQueue = []; anim = null; facing = 1;
-  renderHud();
+  particles = []; floaters = []; pathQueue = []; anim = null; facing = 1; confirmed = false; afterimages = [];
+  renderHud(); showJobConfirm();
 }
 function readSeed() {
   const raw = seedInput.value.trim();
@@ -264,6 +358,8 @@ addEventListener('keydown', e => {
   else if (e.key === '>') doAct({ type: 'descend' });
   else if (k === 'r') newRun(state.seed);
   else if (k === 'g') drawCard();
+  else if (e.key === ' ') { e.preventDefault(); doAct({ type:'dodge' }); }
+  else if (k === 'f') doAct({ type:'openChest' });
   else if (['1','2','3'].includes(k)) useSkill(+k - 1);
 });
 $('new').onclick = () => newRun(readSeed());
@@ -271,6 +367,9 @@ $('random').onclick = () => newRun(Math.floor(Math.random() * 1e9));
 $('potion').onclick = () => doAct({ type: 'potion' });
 $('descend').onclick = () => doAct({ type: 'descend' });
 $('wait').onclick = () => doAct({ type: 'wait' });
+$('dodge').onclick = () => doAct({ type: 'dodge' });
+$('chest').onclick = () => doAct({ type: 'openChest' });
+$('guidecat').onclick = () => guideSay(1);
 $('mute').onclick = e => { setMuted(!isMuted()); e.target.textContent = isMuted() ? '🔇 Muted' : '🔊 Sound'; };
 
 // Hold-to-move pad (140ms repeat, stops next to enemies via pathQueue guard feel).
@@ -286,11 +385,13 @@ document.querySelectorAll('#pad button').forEach(b => {
 
 // Tap a lit/explored tile to pathfind (presentation BFS; core rules still apply per step).
 cv.addEventListener('pointerdown', e => {
-  if (state.over) return;
+  if (state.over || !confirmed) return;
   const r = cv.getBoundingClientRect();
   const tx = Math.floor(camX + (e.clientX - r.left) / r.width * VIEW_W), ty = Math.floor(camY + (e.clientY - r.top) / r.height * VIEW_H);
   if (tx < 0 || ty < 0 || tx >= W || ty >= H || state.grid[ty][tx] === T.WALL) return;
   if (!state.explored.has(tx + ',' + ty)) return;
+  const chest = state.items.find(it => it.type==='chest' && it.x===tx && it.y===ty);
+  if (chest && Math.abs(tx-state.player.x)+Math.abs(ty-state.player.y) <= 1) { doAct({type:'openChest'}); return; }
   const foe = state.enemies.find(en => en.x === tx && en.y === ty);
   if (foe && Math.abs(tx - state.player.x) + Math.abs(ty - state.player.y) === 1) {
     doAct({ type: 'move', dx: tx - state.player.x, dy: ty - state.player.y }); return;

@@ -7,14 +7,17 @@ Vault Warden to win. Death is permanent; every run is reproducible from its seed
 ## Play
 Open `reference/index.html` via any static server (ES modules need http):
 `cd reference && python3 -m http.server 8000` then visit http://localhost:8000
-Controls: WASD/arrows move & bump-attack, Q potion, > descend, . wait, R new run. Touch pad included.
+Controls: WASD/arrows move & bump-attack, Q potion, > descend, . wait,
+Space dodge-roll, F open chest, G draw card, 1/2/3 job skills, R restart.
+Opening job-confirmation page, Tuantuan guide with 100 fourth-wall lines,
+minimap and touch pad included.
 
 ## Runtime environment
 Node >=18 (tests, via package.json type=module) and any modern browser
 (Canvas + ES modules). No dependencies, no build step.
 
 ## Test
-`node tests/test.mjs` — 38 executable acceptance checks (determinism,
+`node tests/test.mjs` — 49 executable acceptance checks (determinism,
 connectivity, combat, FOV, loot, boss, death), exit code 0 = all pass.
 
 ## Layout

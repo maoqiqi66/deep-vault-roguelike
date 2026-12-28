@@ -68,9 +68,39 @@ input{background:#1a1626;color:#f0c75e;border:1px solid #5a4a8a;border-radius:8p
 .gcard.UR{border-color:#ff3b6b;box-shadow:0 0 60px #ff3b6baa;background:linear-gradient(160deg,#4a1230,#1c0a24)}
 #cardbox button{margin-top:16px;padding:10px 26px}
 
+/* Fine edition */
+#guide{display:flex;gap:10px;align-items:center}
+#guidecat{width:72px;height:72px;flex:0 0 72px;background:radial-gradient(circle at 50% 35%,#3a2c66,#14111f 72%);border:1px solid #5a4a8a;border-radius:14px;cursor:pointer}
+#guidebubble{background:#fffaf0;color:#3a2f1c;border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.65;position:relative;flex:1}
+#guidebubble:before{content:"";position:absolute;left:-7px;top:28px;border:7px solid transparent;border-right-color:#fffaf0;border-left:0}
+#guidemeta{color:#8a8068;font-size:11.5px;margin-top:6px}
+#minimap{width:100%;height:auto;background:#050408;border:1px solid #3a3157;border-radius:10px;image-rendering:pixelated}
+.jobconfirm{max-width:640px;text-align:left}
+.jobconfirm .portrait{float:left;width:168px;height:168px;margin:0 18px 10px 0;background:radial-gradient(circle at 50% 35%,#4a3578,#14111f 74%);border:2px solid #f0c75e;border-radius:18px;image-rendering:pixelated}
+.jobconfirm h2{font-size:30px;margin:2px 0;color:#f0c75e}
+.jobconfirm .tag{display:inline-block;background:#f0c75e;color:#16102a;font-weight:800;border-radius:99px;padding:3px 11px;font-size:12px}
+.jobconfirm .stat{display:grid;grid-template-columns:44px 1fr 28px;gap:8px;align-items:center;margin:5px 0;font-size:13px;color:#cfc6a8}
+.jobconfirm .bar{height:8px;background:#0d0b14;border:1px solid #3a3157;border-radius:99px;overflow:hidden}
+.jobconfirm .bar i{display:block;height:100%;background:linear-gradient(90deg,#b8862e,#f0c75e)}
+.jobconfirm .skill{background:#0e0c1a;border:1px solid #342a52;border-radius:10px;padding:8px 11px;margin:6px 0;font-size:13px;line-height:1.55;clear:both}
+.jobconfirm .confirmbtn{width:100%;margin-top:14px;padding:13px;font-size:16px;font-weight:800;background:linear-gradient(#f3d896,#d9ae57);color:#2a1d05;border-color:#f0c75e}
+.gcard{position:relative;overflow:hidden;text-align:center}
+.gcard:before{content:"";position:absolute;inset:8px;border:1px solid #f0c75e55;border-radius:12px;pointer-events:none}
+.gcard .no{color:#8a8068;font-size:11px;letter-spacing:2px}
+.gcard .stars{color:#f0c75e;letter-spacing:3px}
+.gcard .effect{margin-top:10px;background:#0e0c1acc;border:1px solid #5a4a8a;border-radius:10px;padding:8px;font-weight:800;color:#7ee08a}
+.gcard .flavor{color:#b8ae94;font-size:12px;line-height:1.6;margin-top:8px}
+.cardfeedback{max-width:520px;margin:14px auto 0;background:#14111fee;border:1px solid #5a4a8a;border-radius:14px;padding:14px 18px;text-align:left;line-height:1.85;font-size:14px}
+.cardfeedback .gain{color:#7ee08a;font-weight:800}
+.cardfeedback .alloc{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
+.cardfeedback .alloc button{padding:7px 4px;font-size:12.5px}
+@media(max-width:900px){.jobconfirm .portrait{float:none;display:block;margin:0 auto 12px}.cardfeedback .alloc{grid-template-columns:1fr 1fr}}
+#overlay{position:fixed;inset:0;z-index:30;overflow-y:auto;padding:18px 12px;align-items:flex-start}
+#overlay-card{margin:auto;max-width:min(680px,94vw);max-height:calc(100vh - 36px);overflow-y:auto}
+
 </style></head>
 <body>
-<header><h1>⚔️ DEEP VAULT</h1><p>Descend 30 floors · slay the Vault Warden · death is permanent</p></header>
+<header><h1>⚔️ DEEP VAULT</h1><p>30层意识地牢 · 抽热梗卡加点 · 团团在入口等你 · death is permanent</p></header>
 <div id="hud"></div>
 <div id="bossbar" hidden><span>👑 VAULT WARDEN</span><div class="bar"><i id="bossfill"></i></div></div>
 <main id="layout">
@@ -79,6 +109,8 @@ input{background:#1a1626;color:#f0c75e;border:1px solid #5a4a8a;border-radius:8p
     <div id="overlay" hidden><div id="overlay-card"></div></div>
   </section>
   <aside id="side">
+    <div class="panel" id="guidepanel"><h2>🐱 团团 · 新手向导（？）</h2><div id="guide"><canvas id="guidecat" width="72" height="72"></canvas><div id="guidebubble">团团蹲在入口边，假装没在看你。</div></div><div id="guidemeta"></div></div>
+    <div class="panel"><h2>🗺️ Minimap · 小地图</h2><canvas id="minimap" width="288" height="192"></canvas></div>
     <div class="panel"><h2>🎭 Job · 职业</h2><div id="job"></div></div>
     <div class="panel"><h2>🎰 Meme Gacha · 抽卡加点</h2><div id="build"></div></div>
     <div class="panel"><h2>🎒 Equipment</h2><div id="equip"></div></div>
@@ -86,7 +118,7 @@ input{background:#1a1626;color:#f0c75e;border:1px solid #5a4a8a;border-radius:8p
       <span>🧙 you</span><span>🐀 rat</span><span>👺 goblin</span><span>💀 skeleton</span>
       <span>🏹 archer</span><span>👹 orc</span><span>👻 wraith</span><span>👑 boss</span>
       <span>🧪 potion</span><span>🪙 gold</span><span>🗡️ weapon</span><span>🛡️ armor</span>
-      <span>✨ stairs</span><span>⚠️ trap</span></div></div>
+      <span>✨ stairs</span><span>⚠️ trap</span><span>🎁 chest 宝箱</span><span>🐱 tuantuan 团团</span></div></div>
     <div class="panel grow"><h2>📜 Chronicle</h2><div id="log"></div></div>
   </aside>
 </main>
@@ -98,19 +130,175 @@ input{background:#1a1626;color:#f0c75e;border:1px solid #5a4a8a;border-radius:8p
   <button id="random">🎲 New seed</button>
   <button id="potion">🧪 Potion (Q)</button>
   <button id="descend">⬇ Descend (&gt;)</button>
-  <button id="wait">⏳ Wait (.)</button>
+  <button id="wait">⏳ Wait (.)</button><button id="dodge">💨 闪避 Dodge (Space)</button><button id="chest">🎁 开宝箱 (F)</button>
   <button id="mute">🔊 Sound</button>
 </div>
 <div id="pad">
   <span></span><button data-d="0,-1" aria-label="up">▲</button><span></span>
   <button data-d="-1,0" aria-label="left">◀</button><button data-d="0,1" aria-label="down">▼</button><button data-d="1,0" aria-label="right">▶</button>
 </div>
-<p class="help">Move / bump-attack: WASD, arrows, hold pad, or tap a lit tile to pathfind · Q potion · &gt; descend · . wait · 1/2/3 job skills · G draw card · R restart same seed. Dim tiles are remembered; only torch-lit tiles are visible now.</p>
+<p class="help">Move / bump-attack: WASD, arrows, hold pad, or tap a lit tile to pathfind · Q potion · &gt; descend · . wait · 1/2/3 job skills · G draw card · Space dodge · F open chest · R restart same seed. Dim tiles are remembered; only torch-lit tiles are visible now.</p>
 <script>
+// ---- lines.js ----
+// Tuantuan fourth-wall lines: 10 player-behaviour categories x 10, never repeated in a run.
+const TUANTUAN_LINES = [
+ [
+  "发呆挂机",
+  [
+   "你不动，我也不动，咱俩比谁先眨眼。",
+   "屏幕那边的手呢？是不是去拿奶茶了。",
+   "再挂一会儿，怪都要给你织毛衣了。",
+   "我数到三，你再不动我就敲屏幕。",
+   "你是不是把我最小化了？回来看看我。",
+   "发呆可以，血条可不会陪你发呆。",
+   "我把尾巴借你，你把注意力还我。",
+   "你那边是不是有人喊你吃饭？先回我一句。",
+   "等你等得铃铛都睡着了。",
+   "再不动，我就把你的存档画上胡子。"
+  ]
+ ],
+ [
+  "戳她调戏",
+  [
+   "喵？手这么闲，怪在那边。",
+   "别戳了，我是向导，不是按钮。",
+   "再戳一下，我就把你职业改成戳猫侠。",
+   "你戳我，我记你一次，三十层一起算。",
+   "疼倒不疼，就是有点丢大Boss的脸。",
+   "你是不是真人？真人才这么手欠。",
+   "戳够了没？够了就去打怪。",
+   "我忍你很久了，忍得爪子都痒。",
+   "给你一颗糖，换你别戳。",
+   "最后警告，再戳我盯着你看。"
+  ]
+ ],
+ [
+  "往回走/撞墙",
+  [
+   "魔王在下面，你往屏幕外走干嘛？",
+   "那面发光的墙不是出口，是你的手机边框。",
+   "又撞墙？墙都认识你了。",
+   "你是不是想回家？先把三十层走完。",
+   "入口后面没有草原，只有你那边的房间。",
+   "别敲了，外面的人听不见。",
+   "你再往回走，我就把入口搬走。",
+   "方向感不错，完美避开所有正确路线。",
+   "这堵墙跟你没仇，放过它吧。",
+   "你是不是在找退出键？我不告诉你。"
+  ]
+ ],
+ [
+  "残血不喝药",
+  [
+   "血都见底了，药水是留着过年吗？",
+   "你那边的手抖什么？点喝药啊。",
+   "再不喝，我就要亲自喂你了。",
+   "残血还冲，你是真不怕重开。",
+   "药水过期了？没有，你就是舍不得。",
+   "我数三下，不喝我就替你按。",
+   "你死了我还得勾你回来，累的是我。",
+   "省药省到最后，省出一块墓碑。",
+   "听话，喝一口，又不是毒药。",
+   "血条红得我眼睛疼，快喝。"
+  ]
+ ],
+ [
+  "技能攒着不用",
+  [
+   "技能冷却好了，你是供起来了吗？",
+   "一二三键都在等你，你看不见吗？",
+   "再不用，技能都要长草了。",
+   "你是不是忘了自己有三个技能？",
+   "大招留给谁？留给我吗？",
+   "省技能的勇者，我见一个埋一个。",
+   "放啊，屏幕那边的手指动一动。",
+   "你攒的不是技能，是我的耐心。",
+   "怪都贴脸了，你还在等良辰吉日。",
+   "用掉它，我保证不笑你放空。"
+  ]
+ ],
+ [
+  "抽卡非酋",
+  [
+   "又歪了？你的幸运是不是忘带了。",
+   "N卡收藏家，恭喜你集齐一墙。",
+   "别看我，卡池不是我暗改的……大概。",
+   "保底快到了，再坚持一下。",
+   "你抽卡的手，是不是刚摸过怪？",
+   "这手气，适合去给别人垫刀。",
+   "我都替你心疼碎片了。",
+   "要不你闭着眼抽？反正结果一样。",
+   "非酋能量太强，铃铛都响了。",
+   "下次一定，这话我替你说了。"
+  ]
+ ],
+ [
+  "抽卡欧皇",
+  [
+   "UR？！你是不是偷偷改了概率。",
+   "金光闪得我眼睛睁不开。",
+   "这手气，分我一点行不行。",
+   "策划看了都要查代码。",
+   "你今天是不是扶老奶奶过马路了。",
+   "欧皇请收下我的膝盖，猫的膝盖。",
+   "这张卡我画了三天，你一抽就中。",
+   "别截图了，快加点。",
+   "幸运拉满的人就是不一样。",
+   "我宣布，你暂时是我最喜欢的勇者。"
+  ]
+ ],
+ [
+  "反复死亡",
+  [
+   "又死了？这是第几次了，我都记不清。",
+   "你死得这么熟练，是练过吗？",
+   "重开吧，我尾巴都勾酸了。",
+   "刚才那步，我在屏幕外都替你急。",
+   "别气馁，怪也怕你突然开窍。",
+   "你是不是故意死给我看的？",
+   "存档点见你都眼熟了。",
+   "这次换个走法，别再头铁。",
+   "我把你的墓碑排成一排了。",
+   "再死一次，我就给你发死亡证书。"
+  ]
+ ],
+ [
+  "深夜游玩",
+  [
+   "这么晚还不睡，你那边的身体不要啦？",
+   "半夜三点打地牢，你比熬夜冠军还冠军。",
+   "我催你睡，又怕你真睡着。",
+   "眼睛离屏幕远点，我看得见你凑太近。",
+   "夜深了，怪都困了，你还精神。",
+   "你那边是不是只有你一个人醒着？",
+   "打完这层就睡，说话算数。",
+   "我陪你熬，但你得答应我天亮休息。",
+   "黑眼圈都快比我尾巴长了。",
+   "再熬下去，我就把游戏调成催眠模式。"
+  ]
+ ],
+ [
+  "速通/乱逛",
+  [
+   "跑这么快，宝箱都不要了？",
+   "你这速通，我台词都来不及说。",
+   "慢点，地图是我一砖一瓦画的。",
+   "你是不是背板了？连我藏的宝箱都知道。",
+   "逛得这么细，墙缝都不放过。",
+   "探索率拉满，你是来旅游的吧。",
+   "别每个房间都翻，怪都等困了。",
+   "你走的路线，我都没想到。",
+   "快是快，就是漏了三张卡。",
+   "你这打法，完全不按我剧本走。"
+  ]
+ ]
+];
+
+// ---- core.js ----
 // Deep Vault — deterministic roguelike core. No DOM, no dependencies.
 // Shared by the browser build (main.js) and the Node test suite (tests/test.mjs).
 
-const W = 48, H = 32;
+const W = 72, H = 48;
 const MAX_FLOOR = 30;
 const T = { WALL: 0, FLOOR: 1, STAIRS: 2, TRAP: 3 };
 
@@ -166,7 +354,15 @@ const CARD_DEFS = [
  ['Mewing','Mewing','🤫','N'],['Gyatt','Gyatt','🍑','SR'],['Based','Based','😎','R'],
  ['Gigachad','Gigachad','💪','SSR'],['Slay','Slay','💅','SR'],['锦鲤附体','Koi Possessed','🎏','UR'],
 ];
-const CARD_POOL = CARD_DEFS.map(([name,en,emoji,rarity],i)=>({id:i,name,en,emoji,rarity,points:RARITY[rarity].points}));
+const CARD_STATS=['atk','def','hp','crit','speed','luck'];
+const CARD_STAT_LABEL={atk:'攻击',def:'防御',hp:'生命上限',crit:'暴击',speed:'闪避',luck:'幸运'};
+const CARD_POOL = CARD_DEFS.map(([name,en,emoji,rarity],i)=>{
+  const stat=CARD_STATS[i%CARD_STATS.length];
+  const amount=rarity==='UR'?3:rarity==='SSR'?2:1;
+  const flavor=['这张卡在你手里发烫，像有人在梦外轻轻敲了敲。','卡面边缘有细小的铃铛纹，团团假装没看见。','你听见很远的心跳声，和卡面一起亮了一下。','梗是假的，数值是真的，先活下去再说。'][i%4];
+  return {id:i,name,en,emoji,rarity,points:RARITY[rarity].points,stat,amount,statLabel:CARD_STAT_LABEL[stat],flavor,
+    effectText:`${CARD_STAT_LABEL[stat]} +${amount}（立刻生效）`};
+});
 
 // 7 starting jobs, drawn at random from the run seed.
 const JOBS = [
@@ -217,8 +413,8 @@ function genFloor(rng, floor) {
   const grid = Array.from({ length: H }, () => Array(W).fill(T.WALL));
   const rooms = [];
   let tries = 0;
-  while (rooms.length < 11 && tries++ < 300) {
-    const w = 5 + Math.floor(rng() * 7), h = 4 + Math.floor(rng() * 5);
+  while (rooms.length < 18 && tries++ < 600) {
+    const w = 6 + Math.floor(rng() * 8), h = 5 + Math.floor(rng() * 6);
     const x = 1 + Math.floor(rng() * (W - w - 2)), y = 1 + Math.floor(rng() * (H - h - 2));
     if (rooms.some(r => x < r.x + r.w + 1 && x + w + 1 > r.x && y < r.y + r.h + 1 && y + h + 1 > r.y)) continue;
     rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1) });
@@ -261,17 +457,21 @@ function populate(state) {
   const cells = freeCells(state);
   const pick = () => cells.length ? cells.splice(Math.floor(rng() * cells.length), 1)[0] : null;
   const pool = ENEMY_TYPES.filter(e => e.minFloor <= floor);
-  const n = Math.min(6 + floor * 2, 18);
+  const n = Math.min(10 + floor * 2, 30);
   for (let i = 0; i < n && cells.length; i++) {
     const base = pool[Math.floor(rng() * pool.length)], c = pick();
     const scale = 1 + (floor - 1) * 0.14;
     state.enemies.push({ ...base, x: c.x, y: c.y, maxHp: Math.round(base.hp * scale),
       hp: Math.round(base.hp * scale), atk: base.atk + Math.floor((floor - 1) / 3), awake: false });
   }
-  if (floor % 5 === 0 && cells.length) { // Boss every 5th floor guards the stairs room area
+  if (floor % 5 === 0 && cells.length) {
     const c = pick();
-    state.enemies.push({ kind: 'boss', name: 'Vault Warden', glyph: 'B', x: c.x, y: c.y,
-      maxHp: 60 + floor * 9, hp: 60 + floor * 9, atk: 7 + Math.floor(floor * 0.7), def: 3, xp: 120, ranged: 0, awake: false });
+    const bossDef = floor===10 ? {bossType:'cerberus',name:'地狱三头犬 · 焦虑/失眠/拖延'}
+      : floor===20 ? {bossType:'demon',name:'恶魔管家 · 契约执事'}
+      : floor===30 ? {bossType:'tuantuan',name:'团团 · 造梦者（最终Boss）'}
+      : {bossType:'warden',name:'Vault Warden'};
+    state.enemies.push({ kind: 'boss', ...bossDef, glyph: 'B', x: c.x, y: c.y,
+      maxHp: 60 + floor * 9, hp: 60 + floor * 9, atk: 7 + Math.floor(floor * 0.7), def: 3, xp: 120, ranged: floor===20?5:0, awake: false });
   }
   const loot = [];
   for (let i = 0; i < 3 && cells.length; i++) loot.push({ ...pick(), type: 'potion', name: 'Healing Potion' });
@@ -280,6 +480,7 @@ function populate(state) {
   if (cells.length) loot.push({ ...pick(), type: 'weapon', ...WEAPONS[wi] });
   const ai = Math.min(ARMORS.length - 1, Math.floor(rng() * (1 + floor)));
   if (cells.length) loot.push({ ...pick(), type: 'armor', ...ARMORS[ai] });
+  for (let i = 0; i < 3 && cells.length; i++) loot.push({ ...pick(), type: 'chest', name: '宝藏箱', tier: i===0?'gold':'wood' });
   state.items = loot;
 }
 
@@ -291,7 +492,7 @@ function createGame(seed = 12345) {
               weapon: WEAPONS[0], armor: ARMORS[0], kills: 0,
               shards: 12, skillPoints: 0, luck: 0, pity: 0, cards: [], job: null,
               bonus: { atk: 0, def: 0, hp: 0, crit: 0, speed: 0 }, cooldowns: [0,0,0], temp: { atk:0, def:0, speed:0, turns:0 } },
-    enemies: [], items: [], grid: null, explored: new Set(), visible: new Set(),
+    enemies: [], items: [], grid: null, explored: new Set(), visible: new Set(), deaths:0, wallHits:0, idleTurns:0, lastDir:[1,0], dodgeCd:0, invuln:0, guideUsed:new Set(), guideLine:'', bossTauntIdx:0,
   };
   const job = JOBS[Math.floor(rng() * JOBS.length)];
   state.player.job = job; state.player.luck = job.luck;
@@ -300,6 +501,7 @@ function createGame(seed = 12345) {
   state.player.potions += job.potions || 0;
   enterFloor(state, 1);
   log(state, `You are the ${job.name} (${job.en}). ${job.desc}`);
+  log(state, '你在一座地牢里醒来，耳边有很轻的铃铛声。团团蹲在入口边，装作只是个新手向导。');
   log(state, 'Descend 30 floors, draw meme cards for skill points, and slay the floor-30 Warden to win.');
   return state;
 }
@@ -312,6 +514,13 @@ function enterFloor(state, floor) {
   state.explored = new Set();
   populate(state);
   computeFOV(state);
+  const story = floor===10?'第10层：三声低吼从黑暗里叠在一起。团团小声说：「它以前很听话的。」'
+    : floor===20?'第20层：墙上挂着探视木牌，字迹被雾气泡花了。恶魔管家在等你签一份沉睡契约。'
+    : floor===30?'第30层：王座上坐着团团，皇冠戴歪了。她笑着说：「终于走到我面前啦，勇者。」'
+    : floor>=21?'空气里有消毒水的味道，远处像有人在喊你的名字。'
+    : floor>=11?'墙面浮出心电图一样的纹路，一跳，一跳，和你的心跳重合。'
+    : floor>1?'怪物们的怪话越来越多，好像这座地牢在偷偷记着什么。':null;
+  if (story) log(state, story);
 }
 
 function log(state, msg) { state.log.push(msg); if (state.log.length > 60) state.log.shift(); }
@@ -386,15 +595,27 @@ function hasLOS(state,x0,y0,x1,y1){ // Bresenham, walls between block
     const e2=2*err; if(e2>=dy){err+=dy;x+=sx;} if(e2<=dx){err+=dx;y+=sy;} }
   return true;
 }
+const MONSTER_LINES=['心跳声好吵……你听见了吗？','外面好像有人喊你名字，我没听清。','她守了你好久，你还往下走？','这地牢怎么有股药味，呛死我了。','滴答、滴答，谁在数你的心跳？','枕边有只猫在叫，吵得我睡不着。','睡吧睡吧，外面多累啊。','造梦者说，不能让你轻易醒来。','你的记忆碎片，味道像夜宵。','别打我，我只是梦里的路人甲。'];
+function monsterLine(state,e){ return `${e.name}：「${MONSTER_LINES[Math.floor(state.rng()*MONSTER_LINES.length)]}」`; }
+const BOSS_TAUNTS=['喵哈哈！这走位，连我都替你捏把汗！','歪卡歪成这样，还敢说自己幸运值高？','第几次死啦？我的尾巴都勾累了喵。','血量见底还不喝药，你是想和我比谁更头铁？','撞墙啦！这面墙是我亲手砌的，疼不疼？','闪避冷却好了吗？没好就乖乖吃我一爪。','你抽的卡我都记得，N卡多得能糊墙了。','再不醒来，现实里的我就要踩你脸啦！','打得不错嘛……但离醒来还差一点点哦。','别怕，嘲笑你是我的战术，拉你醒来才是目的喵。','你那边的手抖什么？屏幕外的我都看见了。','三十层都走到了，还差最后一下，别睡过去。'];
+function bossTaunt(state,e){
+  if(e.bossType==='cerberus') return '地狱三头犬三颗头一起吼：「焦虑烧起来了！今晚别想睡！拖延冻住你！」';
+  if(e.bossType==='demon') return '恶魔管家推了推眼镜：「契约上写得很清楚——你得再睡一会儿。」';
+  if(e.bossType==='tuantuan'){ const line=BOSS_TAUNTS[state.bossTauntIdx++ % BOSS_TAUNTS.length]; return `团团：「${line}」`; }
+  return 'Vault Warden：「No one leaves the Deep Vault.」';
+}
 function enemyTurn(state) {
   const p = state.player, dist = distField(state);
   for (const e of [...state.enemies]) {
     if (state.over) return;
     const d = dist[e.y][e.x];
-    if (d <= 8) e.awake = true;
+    if (d <= 8 && !e.awake) { e.awake = true;
+      if (e.kind==='boss') log(state, bossTaunt(state,e));
+      else if (state.rng()<0.35) log(state, monsterLine(state,e));
+    }
     if (!e.awake) continue;
     const manhattan = Math.abs(e.x - p.x) + Math.abs(e.y - p.y);
-    const dodged = state.rng() * 100 < Math.min(50, (p.bonus.speed + p.temp.speed) * 2);
+    const dodged = state.invuln>0 || state.rng() * 100 < Math.min(50, (p.bonus.speed + p.temp.speed) * 2);
     if (manhattan === 1) {
       if (dodged) log(state, `You dodge the ${e.name}!`);
       else { const dealt = damage(state, p, e.atk, p.armor.def + p.bonus.def + p.temp.def);
@@ -412,15 +633,31 @@ function enemyTurn(state) {
       }
       if (best) { e.x = best[0]; e.y = best[1]; }
     }
-    if (p.hp <= 0) { p.hp = 0; state.over = true; log(state, `You died on floor ${state.floor} with ${p.gold} gold and ${p.kills} kills. Press R to try again.`); return; }
+    if (p.hp <= 0) { p.hp = 0; state.over = true; state.deaths++; log(state, `You died on floor ${state.floor} with ${p.gold} gold and ${p.kills} kills. Press R to try again.`); return; }
   }
 }
 
+function openChest(state, chest) {
+  const p = state.player;
+  const i = state.items.indexOf(chest); if (i<0) return null;
+  state.items.splice(i,1);
+  const roll = state.rng();
+  let reward;
+  if (chest.tier==='gold' || roll<0.3) { p.skillPoints+=2; reward='技能点 +2'; }
+  else if (roll<0.6) { p.shards+=10; reward='抽卡碎片 +10（够抽一次）'; }
+  else if (roll<0.8) { p.luck+=1; reward='幸运 +1'; }
+  else { p.potions+=1; reward='药水 +1'; }
+  state.lastChest = { tier: chest.tier, reward };
+  log(state, `🎁 打开${chest.tier==='gold'?'金宝箱':'宝藏箱'}：${reward}。箱底刻着小字：「给还没醒的人。」`);
+  return reward;
+}
 function pickup(state) {
   const p = state.player;
   const i = state.items.findIndex(it => it.x === p.x && it.y === p.y);
   if (i < 0) return;
-  const it = state.items.splice(i, 1)[0];
+  const it = state.items[i];
+  if (it.type === 'chest') { openChest(state, it); return; }
+  state.items.splice(i, 1);
   if (it.type === 'potion') { p.potions++; log(state, 'Picked up a Healing Potion (Q to drink).'); }
   else if (it.type === 'gold') { p.gold += it.amount; log(state, `Picked up ${it.amount} gold.`); }
   else if (it.type === 'weapon') {
@@ -436,6 +673,10 @@ function afterPlayerAction(state) {
   state.turn++;
   const p = state.player;
   p.cooldowns = p.cooldowns.map(c => Math.max(0, c - 1));
+  state.dodgeCd = Math.max(0, state.dodgeCd - 1);
+  if (state.invuln > 0) state.invuln--;
+  const fb = state.enemies.find(e=>e.bossType==='tuantuan' && e.awake);
+  if (fb && state.turn % 4 === 0) log(state, bossTaunt(state, fb));
   if (p.temp.turns > 0 && --p.temp.turns === 0) { p.temp.atk = p.temp.def = p.temp.speed = 0; }
   if (p.job && p.job.regen && state.turn % 20 === 0 && p.hp > 0 && p.hp < p.maxHp) { p.hp++; log(state, '躺平回血 +1 HP.'); }
   computeFOV(state);
@@ -447,7 +688,25 @@ function afterPlayerAction(state) {
 function act(state, action) {
   if (state.over) return false;
   const p = state.player;
-  if (action.type === 'wait') { afterPlayerAction(state); return true; }
+  if (action.type === 'wait') { state.idleTurns++; afterPlayerAction(state); return true; }
+  if (action.type === 'openChest') {
+    const chest = state.items.find(it=>it.type==='chest' && Math.abs(it.x-p.x)+Math.abs(it.y-p.y)<=1);
+    if (!chest) { log(state,'附近没有宝箱。走近宝藏点再点它。'); return false; }
+    openChest(state, chest); afterPlayerAction(state); return true;
+  }
+  if (action.type === 'dodge') {
+    if (state.dodgeCd>0) { log(state,`闪避冷却中（${state.dodgeCd}回合）。`); return false; }
+    const [dx,dy] = state.lastDir; let moved=0;
+    for (let step=0; step<2; step++) {
+      const nx=p.x+dx, ny=p.y+dy;
+      if (!passable(state,nx,ny) || enemyAt(state,nx,ny)) break;
+      p.x=nx; p.y=ny; moved++;
+    }
+    if (!moved) { log(state,'身后是墙，闪不开。'); state.wallHits++; return false; }
+    state.dodgeCd=4; state.invuln=2; state.idleTurns=0;
+    log(state,'💨 闪避翻滚！残影留在原地，下一次伤害会被躲开。');
+    pickup(state); afterPlayerAction(state); return true;
+  }
   if (action.type === 'potion') {
     if (p.potions <= 0) { log(state, 'No potions left!'); return false; }
     if (p.hp >= p.maxHp) { log(state, 'Already at full health.'); return false; }
@@ -472,9 +731,20 @@ function act(state, action) {
     for (const [r, w] of weights) { if ((roll -= w) <= 0) { rarity = r; break; } }
     const pool = CARD_POOL.filter(c => c.rarity === rarity);
     const card = pool[Math.floor(state.rng() * pool.length)];
+    const isNew = !p.cards.includes(card.id);
+    const before = card.stat==='luck' ? p.luck : p.bonus[card.stat];
+    if (card.stat==='luck') p.luck += card.amount;
+    else { p.bonus[card.stat] += card.amount;
+      if (card.stat==='hp') { p.maxHp += card.amount*6; p.hp = Math.min(p.maxHp, p.hp + card.amount*6); } }
+    const after = card.stat==='luck' ? p.luck : p.bonus[card.stat];
+    let dupBonus = 0;
+    if (!isNew) { dupBonus = 3; p.shards += dupBonus; }
     p.cards.push(card.id); p.skillPoints += card.points; state.lastCard = card;
     p.pity = (rarity === 'SSR' || rarity === 'UR') ? 0 : p.pity + 1;
-    log(state, `Drew [${rarity}] ${card.emoji} ${card.name} (${card.en}) — +${card.points} skill points!`);
+    state.lastDraw = { card, isNew, dupBonus, before, after,
+      collection: new Set(p.cards).size, pity: p.pity, skillPoints: p.skillPoints, shards: p.shards,
+      suggestion: card.points>=5 ? '点数多，先加攻击或幸运' : p.hp < p.maxHp*0.4 ? '血量偏低，建议先加生命' : '先补最弱属性，或攒着等Boss层' };
+    log(state, `Drew [${rarity}] ${card.emoji} ${card.name} (${card.en}) — ${card.effectText}，+${card.points} skill points!`);
     return true;
   }
   if (action.type === 'allocate') {
@@ -519,8 +789,8 @@ function act(state, action) {
     const nx = p.x + action.dx, ny = p.y + action.dy;
     const e = enemyAt(state, nx, ny);
     if (e) { playerAttack(state, e); if (!state.over) afterPlayerAction(state); return true; }
-    if (!passable(state, nx, ny)) return false;
-    p.x = nx; p.y = ny;
+    if (!passable(state, nx, ny)) { state.wallHits++; return false; }
+    p.x = nx; p.y = ny; state.lastDir=[action.dx,action.dy]; state.idleTurns=0;
     if (state.grid[ny][nx] === T.TRAP) {
       const dealt = 3 + state.floor; p.hp -= dealt;
       log(state, `A spike trap! You take ${dealt} damage.`);
@@ -535,17 +805,18 @@ function act(state, action) {
 }
 
 function serialize(state) {
-  const { rng, explored, visible, ...rest } = state;
+  const { rng, explored, visible, guideUsed, ...rest } = state;
   return JSON.stringify({ ...rest, explored: [...explored] });
 }
 
+// ---- sprites.js ----
 // Procedural pixel sprites — zero external assets (MIT, self-drawn).
 // Each sprite is a 16x16 character matrix; palette maps chars to colours.
 const PAL = {
   '.': null, K: '#14101c', S: '#e8c39a', H: '#5a4632', G: '#7ee08a', g: '#2e7d4f',
   R: '#e06a6a', r: '#8a3b3b', W: '#e8e2d0', w: '#9a9078', O: '#e6a15c', o: '#8a5a2e',
   P: '#b8a6ff', p: '#5a4a8a', Y: '#f0c75e', y: '#b8862e', B: '#3a5a8a', b: '#22344f',
-  E: '#14101c', M: '#c0c8d8', m: '#6a7288', N: '#6a8a4a', n: '#3d5a2a', X: '#ff3b6b',
+  E: '#14101c', M: '#c0c8d8', m: '#6a7288', N: '#6a8a4a', n: '#3d5a2a', X: '#ff3b6b', C:'#67e8f9', c:'#155e75', F:'#fda4af', f:'#be185d', D:'#facc15', A:'#a78bfa',
 };
 const SPRITES = {
 player: [
@@ -597,6 +868,23 @@ armor: [
 '..K.KMMMMK.K....','....KMMMMK......','....KmmmmK......','....KmmmmK......','....KMMMMK......',
 '.....KKKK.......','................','................','................','................','................'],
 };
+
+const EXTRA_SPRITES = {
+'night-snack':['....KKKKKK......','...KOOOOOOK..Y..','...KSSSSSSK.Y...','...KSESESK......','....KSSSK...M...','..KKOOOOOKKM....','..KOKWWKOK......','...KOOOO K......'.replace(' ',''),'....KbbK........','....Kb.bK.......','...KKK.KK.......'],
+'slacker':['...KKKKKK.......','..KBBBBBBK......','..KSSSSSSK..N..','..KSESESK.KNNK.','...KSSSK.KNNNNK.','..KBBBBBBK.NNK..','..KBKBBKBK......','...KBBBBK.......','....Kb.bK.......','...KKK.KK.......'],
+'all-nighter':['..K.KKKK.K......','...KPPPPK.......','..KPSSSSPK..Y..','..KPSESEPK......','...KPPPPK...W...','..KPPPPPPK.WWW..','..KPKPPKPK......','...KPPPPK.......','....Kb.bK.......','...KKK.KK.......'],
+'big-eater':['.....KKKK.......','....KWWWWK......','....KSSSSK......','....KSESEK......','...KYYYYYYK..M..','..KYKKKKKYK.M...','..KYKWWKYK......','...KYYYYK.......','....Kb.bK.......','...KKK.KK.......'],
+'off-banner':['....KKKKKK......','...KXXXXXXK..Y..','...KSSSSSSK.....','...KSESESK..C...','....KSSSK..CCC..','..KKXXXXXKK.....','..KXKXXKXK......','...KXXXXK.......','....Kb.bK.......','...KKK.KK.......'],
+'stubborn':['....KKKKKK......','...KMMMMMMK..G..','...KMKMMKMK.....','...KSSSSSSK.....','....KMMMK...M...','..KKGGGGGGK.M...','..KGKGGKGK......','...KGGGGK.......','....Kb.bK.......','...KKK.KK.......'],
+'lying-flat':['....KKKKK.......','...KCCCCC K.....'.replace(' ',''),'...KSSSSSK......','...KSESESK..W..','....KSSSK.KWWW..','..KKCCCCC KK....'.replace(' ',''),'..KCKCCKCK......','...KCCCCK.......','....Kb.bK.......','...KKK.KK.......'],
+cerberus:['.KK...KK...KK...','KRRK.KRRK.KRRK..','KREKKREKKREK....','KRRRKRRRKRRRK...','..KKKKKKKKKK....','...KrrrrrrK.....','..KRRRRRRRRK....','..KrKrrrrKrK....','...Krr..rrK.....','..KKK....KKK....'],
+demon:['.K..........K...','.KK.KKKKKK.KK...','..KXKKKKKKXK....','...KSSSSSSK.....','...KSESESK......','..KKXXXXXXKK....','..KXKXXXXKXK.M..','...KXXXXXXK.M...','....Kb..bK......','...KKK..KKK.....'],
+tuantuan:['.KK........KK...','.KFFK.KKKK.KFFK.','.KFFFFKYYKFFFFK.','..KFFFFFFFFFFK..','..KFFEFFEFFFK...','...KFFFKKFFFK...','..KKFFFFFFFFKK..','..KFKFFFFFFKFK..','...KFF.KK.FFK...','....KK....KK....'],
+chest:['................','...KKKKKKKKK....','..KYYYYYYYYYK...','..KYKKKKKKKYK...','..KYYYYDYYYYK...','..KKKKKDKKKKK...','..KoooooooooK...','..KoKoooooKoK...','..KoooooooooK...','...KKKKKKKKK....'],
+guidecat:['.KK........KK...','.KFFK.KKKK.KFFK.','.KFFFFKYYKFFFFK.','..KFFFFFFFFFFK..','..KFFEFFEFFFK...','...KFFFKKFFFK...','....KFFFFFFK....','...KFF.KK.FFK...','....KK....KK....'],
+};
+Object.assign(SPRITES, EXTRA_SPRITES);
+
 const cache = new Map();
 function spriteCanvas(kind) {
   if (cache.has(kind)) return cache.get(kind);
@@ -616,6 +904,7 @@ function drawSprite(ctx, kind, px, py, size, flip = false, alpha = 1, flash = fa
   ctx.restore();
 }
 
+// ---- audio.js ----
 // Synthesized Web Audio SFX — no audio files, zero external assets.
 let ac = null, muted = false;
 function setMuted(m) { muted = m; }
@@ -647,17 +936,26 @@ function sfx(name) {
     case 'trap': tone(900, 0.12, 'sawtooth', 0.06, -700); break;
     case 'boss': tone(98, 0.5, 'sawtooth', 0.09); tone(147, 0.5, 'sawtooth', 0.07, 0, 0.1); break;
     case 'die': tone(300, 0.7, 'triangle', 0.08, -240); break;
+    case 'dodge': tone(900,0.16,'sine',0.05,-650); break;
+    case 'chest': [659,880,1174].forEach((f,i)=>tone(f,0.14,'triangle',0.06,0,i*0.08)); break;
+    case 'cardN': tone(523,0.12,'square',0.04); break;
+    case 'cardR': [523,784].forEach((f,i)=>tone(f,0.12,'square',0.045,0,i*0.08)); break;
+    case 'cardSR': [523,659,784].forEach((f,i)=>tone(f,0.14,'square',0.05,0,i*0.08)); break;
+    case 'cardSSR': [523,659,784,1046].forEach((f,i)=>tone(f,0.16,'square',0.055,0,i*0.09)); break;
+    case 'cardUR': [523,659,784,1046,1318,1568].forEach((f,i)=>tone(f,0.2,'square',0.06,0,i*0.1)); break;
+    case 'guide': tone(1046,0.09,'sine',0.035); tone(1318,0.1,'sine',0.03,0,0.07); break;
     case 'win': [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.22, 'square', 0.06, 0, i * 0.13)); break;
   }
 }
 
+// ---- main.js ----
 
 const cv = document.getElementById('game'), ctx = cv.getContext('2d');
 const TS = 48, VIEW_W = cv.width / TS, VIEW_H = cv.height / TS; let camX = 0, camY = 0;
 const $ = id => document.getElementById(id);
 const hud = $('hud'), logEl = $('log'), seedInput = $('seed'), equipEl = $('equip');
 const overlay = $('overlay'), overlayCard = $('overlay-card');
-let state, facing = 1, anim = null, particles = [], floaters = [], shake = 0, pathQueue = [], projectiles = [];
+let state, facing = 1, anim = null, particles = [], floaters = [], shake = 0, pathQueue = [], projectiles = [], afterimages = [], confirmed = false, guideTimer = 0;
 
 // Floor themes (presentation only): [wallTop, wallFace, floorA, floorB, dim]
 const THEMES = [
@@ -668,6 +966,30 @@ const THEMES = [
 ];
 const theme = () => THEMES[state.floor >= 26 ? 3 : state.floor >= 16 ? 2 : state.floor >= 8 ? 1 : 0];
 const hash = (x, y) => ((x * 73856093) ^ (y * 19349663) ^ (state.floor * 83492791)) >>> 0;
+const GUIDE_CATS = Object.fromEntries(TUANTUAN_LINES.map(([name,lines],i)=>[i,{name,lines}]));
+function guideSay(catIdx, forceText) {
+  let text = forceText;
+  if (!text) {
+    const cat = GUIDE_CATS[catIdx]; if (!cat) return;
+    const pool = cat.lines.map((line,i)=>[catIdx+'-'+i,line]).filter(([k])=>!state.guideUsed.has(k));
+    if (!pool.length) return;
+    const [k,line] = pool[Math.floor(Math.random()*pool.length)];
+    state.guideUsed.add(k); text = line;
+  }
+  state.guideLine = text;
+  const bubble = $('guidebubble'); if (bubble) bubble.textContent = '团团：「' + text + '」';
+  const meta = $('guidemeta'); if (meta) meta.textContent = `第四面墙已触发 ${state.guideUsed.size}/100 句 · 每句只说一次`;
+  sfx('guide');
+}
+function guideCheck(before) {
+  const p = state.player, hour = new Date().getHours();
+  if (state.wallHits >= 3 && state.wallHits % 3 === 0) return guideSay(2);
+  if (state.idleTurns >= 3) { state.idleTurns = 0; return guideSay(0); }
+  if (p.hp <= p.maxHp * 0.3 && p.potions > 0 && Math.random() < 0.5) return guideSay(3);
+  if (state.turn > 20 && p.cooldowns.every(c=>c===0) && Math.random() < 0.12) return guideSay(4);
+  if (hour >= 0 && hour < 5 && Math.random() < 0.08) return guideSay(8);
+  if (before && state.kills === undefined) return;
+}
 
 function snapshot() {
   const m = new Map();
@@ -703,11 +1025,14 @@ function feedback(before) {
   if (/potion and recover/.test(newLogs)) { floater(p.x, p.y, '+HP', '#7ee08a'); sfx('potion'); }
   if (/Level up/.test(newLogs)) { floater(p.x, p.y, 'LEVEL UP!', '#b8a6ff'); burst(p.x, p.y, '#b8a6ff', 26); sfx('levelup'); }
   if (/spike trap/.test(newLogs)) sfx('trap');
+  if (/打开.*宝箱/.test(newLogs)) { sfx('chest'); burst(p.x,p.y,'#f0c75e',28); floater(p.x,p.y,'🎁 宝箱!','#f0c75e'); }
+  if (/闪避翻滚/.test(newLogs)) { sfx('dodge'); afterimages.push({x:before.pos.get('player').x,y:before.pos.get('player').y,life:1}); floater(p.x,p.y,'MISS','#67e8f9'); }
   if (state.floor > before.floor) { sfx('stairs'); if (state.floor % 5 === 0) setTimeout(() => sfx('boss'), 350); }
   if (state.won) sfx('win'); else if (state.over) sfx('die');
 }
 
 function doAct(a) {
+  if (!confirmed) return;
   if (state.over && a.type !== 'restart') return;
   const before = snapshot();
   const consumed = act(state, a);
@@ -715,7 +1040,7 @@ function doAct(a) {
   if (consumed) {
     anim = { t0: performance.now(), dur: 130, from: before.pos };
     if (a.type === 'move' && state.player.hp >= before.hp) sfx('step');
-    feedback(before);
+    feedback(before); guideCheck(before);
   }
   renderHud();
 }
@@ -750,7 +1075,9 @@ function renderHud() {
   document.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => useSkill(+b.dataset.skill));
   const boss = state.enemies.find(e => e.kind === 'boss' && state.visible.has(e.x + ',' + e.y));
   $('bossbar').hidden = !boss;
-  if (boss) $('bossfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
+  if (boss) { $('bossfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
+    $('bossbar').firstChild.textContent = '👑 ' + boss.name + ' '; }
+  drawMinimap(); drawGuideCat();
   logEl.innerHTML = state.log.slice(-14).map(m => `<div>${m}</div>`).join('');
   logEl.scrollTop = logEl.scrollHeight;
   if (state.over) {
@@ -763,7 +1090,7 @@ function renderHud() {
          <p>${p.kills} kills · ${p.gold} gold · ${state.turn} turns · seed ${state.seed}</p>
          <button onclick="document.getElementById('new').click()">↻ Retry same seed</button>
          <button onclick="document.getElementById('random').click()">🎲 New seed</button>`;
-  } else overlay.hidden = true;
+  } else if (confirmed) overlay.hidden = true;
 }
 
 function draw(now) {
@@ -791,10 +1118,13 @@ function draw(now) {
         ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px, py + TS * .55, TS, 2);
         if (hash(x, y) % 3 === 0) ctx.fillRect(px + TS * .45, py + TS * .72, 2, TS * .24); }
       ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(px, py, TS, 2);
+      if (vis && belowOpen && hash(x+13,y+3)%17===0) { const fl=.7+.3*Math.sin(now/140+x); ctx.fillStyle=`rgba(255,170,60,${.35*fl})`; ctx.beginPath(); ctx.arc(px+TS/2,py+TS*.42,TS*.34,0,7); ctx.fill(); ctx.fillStyle='#ffb347'; ctx.fillRect(px+TS/2-2,py+TS*.30,4,7); ctx.fillStyle='#6a4a12'; ctx.fillRect(px+TS/2-1,py+TS*.42,2,8); }
     } else {
       ctx.fillStyle = vis ? ((x + y) % 2 ? floorA : floorB) : dim;
       ctx.fillRect(px, py, TS, TS);
       if (vis && hash(x, y) % 7 === 0) { ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(px + 4 + hash(y, x) % 10, py + 5 + hash(x, y + 9) % 10, 3, 2); }
+      if (vis && hash(x+31, y+17) % 23 === 0) { ctx.fillStyle='rgba(190,60,80,.20)'; ctx.fillRect(px+3,py+TS-9,TS-6,5); ctx.fillStyle='rgba(240,199,94,.35)'; ctx.fillRect(px+3,py+TS-9,TS-6,1); }
+      if (vis && hash(x+7, y+41) % 29 === 0) { ctx.fillStyle='rgba(0,0,0,.35)'; ctx.fillRect(px+8,py+TS-7,TS-16,2); ctx.fillRect(px+TS/2,py+TS-12,2,6); }
       if (vis && tile === T.STAIRS) {
         const glow = .55 + .35 * Math.sin(now / 380);
         ctx.fillStyle = `rgba(240,199,94,${glow * .28})`; ctx.beginPath();
@@ -824,7 +1154,7 @@ function draw(now) {
       ctx.beginPath(); ctx.arc(ex + TS / 2, ey + TS / 2, TS * .85, 0, 7); ctx.fill(); }
     ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath();
     ctx.ellipse(ex + TS / 2, ey + TS - 2, TS * .34, 3.5, 0, 0, 7); ctx.fill();
-    drawSprite(ctx, e.kind, ex + (big ? -3 : 1), ey + (big ? -6 : 0), big ? TS + 6 : TS - 2, e.x > p.x);
+    drawSprite(ctx, e.bossType || e.kind, ex + (big ? -8 : 1), ey + (big ? -12 : 0), big ? TS + 16 : TS - 2, e.x > p.x);
     if (e.hp < e.maxHp) {
       ctx.fillStyle = '#120f18'; ctx.fillRect(ex + 2, ey + TS - 4, TS - 4, 4);
       ctx.fillStyle = '#e06a6a'; ctx.fillRect(ex + 3, ey + TS - 3, (TS - 6) * Math.max(0, e.hp / e.maxHp), 2);
@@ -834,7 +1164,9 @@ function draw(now) {
   const breathe = Math.sin(now / 520) * 1.1;
   ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath();
   ctx.ellipse(ppx + TS / 2, ppy + TS - 2, TS * .34, 3.5, 0, 0, 7); ctx.fill();
-  drawSprite(ctx, 'player', ppx + 1, ppy - 1 + breathe * .4, TS - 2, facing < 0);
+  afterimages = afterimages.filter(a=>a.life>0);
+  for (const a of afterimages) { a.life-=.04; drawSprite(ctx, p.job.id, a.x*TS+1, a.y*TS-1, TS-2, facing<0, Math.max(0,a.life*.55)); }
+  drawSprite(ctx, p.job.id, ppx + 1, ppy - 1 + breathe * .4, TS - 2, facing < 0);
   projectiles = projectiles.filter(pr => pr.t < 1);
   ctx.font = `${TS * .72}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const pr of projectiles) { pr.t += .09;
@@ -865,21 +1197,62 @@ function draw(now) {
   requestAnimationFrame(draw);
 }
 
+function drawMinimap() {
+  const mm = $('minimap'); if (!mm) return; const c = mm.getContext('2d');
+  const sx = mm.width / W, sy = mm.height / H;
+  c.fillStyle = '#050408'; c.fillRect(0,0,mm.width,mm.height);
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+    const k=x+','+y; if (!state.explored.has(k)) continue;
+    c.fillStyle = state.grid[y][x]===T.WALL ? '#352f45' : state.visible.has(k) ? '#8a8068' : '#4a4238';
+    if (state.grid[y][x]===T.STAIRS) c.fillStyle='#f0c75e';
+    c.fillRect(x*sx,y*sy,Math.ceil(sx),Math.ceil(sy));
+  }
+  for (const it of state.items) if (it.type==='chest' && state.explored.has(it.x+','+it.y)) { c.fillStyle='#ffb347'; c.fillRect(it.x*sx-1,it.y*sy-1,4,4); }
+  for (const e of state.enemies) if (e.kind==='boss' && state.explored.has(e.x+','+e.y)) { c.fillStyle='#ff3b6b'; c.fillRect(e.x*sx-2,e.y*sy-2,6,6); }
+  c.fillStyle='#7ee08a'; c.beginPath(); c.arc(state.player.x*sx+sx/2,state.player.y*sy+sy/2,3.4,0,7); c.fill();
+}
+function drawGuideCat() {
+  const gc = $('guidecat'); if (!gc) return; const c = gc.getContext('2d');
+  c.clearRect(0,0,72,72); c.imageSmoothingEnabled=false;
+  const bob = Math.sin(performance.now()/520)*2;
+  c.drawImage(spriteCanvas('guidecat'), 6, 4+bob, 60, 60);
+}
 function drawCard() {
-  const before = state.player.cards.length;
+  if (!confirmed) return;
+  const shardsBefore = state.player.shards;
   doAct({ type: 'draw' });
-  if (state.player.cards.length === before) return;
-  const c = state.lastCard;
-  sfx(c.rarity === 'SSR' || c.rarity === 'UR' ? 'win' : 'levelup');
-  burst(state.player.x, state.player.y, c.rarity === 'UR' ? '#ff3b6b' : '#f0c75e', 30);
+  if (state.player.shards === shardsBefore) {
+    guideSay(null, `碎片不够啦，需要10个，你只有${shardsBefore}个。去打怪或开宝箱补，别盯着卡池发呆。`);
+    return;
+  }
+  const d = state.lastDraw, c = d.card;
+  sfx('card' + c.rarity);
+  burst(state.player.x, state.player.y, c.rarity === 'UR' ? '#ff3b6b' : '#f0c75e', 34);
+  if (c.rarity==='UR' || c.rarity==='SSR') guideSay(6); else if (c.rarity==='N' && Math.random()<0.4) guideSay(5);
+  const stars = {N:'★',R:'★★',SR:'★★★',SSR:'★★★★',UR:'★★★★★'}[c.rarity];
   $('cardbox').innerHTML =
-    `<div class="gcard ${c.rarity}"><div style="letter-spacing:3px;color:#f0c75e">${c.rarity}</div>` +
+    `<div class="gcard ${c.rarity}"><div class="no">No.${c.id+1}/48 · ${d.isNew?'新卡入图鉴':'重复卡'}</div>` +
+    `<div style="letter-spacing:3px;color:#f0c75e">${c.rarity}</div><div class="stars">${stars}</div>` +
     `<div class="emoji">${c.emoji}</div><div class="cname">${c.name}</div><div class="cen">${c.en}</div>` +
-    `<div class="pts">✨ +${c.points} 技能点</div></div>` +
-    `<button onclick="document.getElementById('cardmodal').hidden=true">收下，去加点</button>`;
+    `<div class="effect">立刻生效：${c.statLabel} ${d.before} → ${d.after}（+${c.amount}）</div>` +
+    `<div class="pts">✨ 技能点 +${c.points}</div><div class="flavor">${c.flavor}</div></div>` +
+    `<div class="cardfeedback">🎉 抽到 <b>${c.rarity} · ${c.name}</b>${d.isNew?'（新卡）':'（重复卡，转化碎片 +'+d.dupBonus+'）'}<br>` +
+    `· 属性变化：<span class="gain">${c.statLabel} +${c.amount}</span>，现在是 ${d.after}<br>` +
+    `· 技能点：<span class="gain">+${c.points}</span>，当前共 <b>${d.skillPoints}</b> 点，可自由加点<br>` +
+    `· 收集进度：${d.collection}/48 · 保底进度：${d.pity}/10 · 剩余碎片：${d.shards}<br>` +
+    `· 团团建议：${d.suggestion}` +
+    `<div class="alloc">${[['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']].map(([k,label])=>`<button data-cardalloc="${k}">${label} +1</button>`).join('')}</div></div>` +
+    `<button onclick="document.getElementById('cardmodal').hidden=true">收下，继续冒险</button>`;
   $('cardmodal').hidden = false;
+  document.querySelectorAll('[data-cardalloc]').forEach(b => b.onclick = () => {
+    const pts = state.player.skillPoints;
+    doAct({ type:'allocate', stat:b.dataset.cardalloc });
+    if (state.player.skillPoints < pts) { sfx('pickup'); b.textContent += ' ✓'; b.disabled = true; }
+  });
+  renderHud();
 }
 function useSkill(i) {
+  if (!confirmed) return;
   const before = snapshot();
   if (act(state, { type: 'skill', index: i })) {
     anim = { t0: performance.now(), dur: 160, from: before.pos };
@@ -892,10 +1265,28 @@ function useSkill(i) {
   }
   renderHud();
 }
+function showJobConfirm() {
+  const p = state.player, j = p.job;
+  const stats = [['攻击',5+p.bonus.atk],['防御',3+p.bonus.def],['生命',Math.round(p.maxHp/6)],['暴击',3+p.bonus.crit],['闪避',3+p.bonus.speed],['幸运',5+p.luck]];
+  overlay.hidden = false;
+  overlayCard.className = 'jobconfirm';
+  overlayCard.innerHTML =
+    `<canvas class="portrait" id="jobportrait" width="168" height="168"></canvas>` +
+    `<span class="tag">你抽到的职业</span><h2>${j.emoji} ${j.name}</h2><p>${j.en} · ${j.desc}</p>` +
+    stats.map(([label,v])=>`<div class="stat"><span>${label}</span><span class="bar"><i style="width:${Math.max(4,Math.min(100,v*10))}%"></i></span><b>${v}</b></div>`).join('') +
+    `<div class="skill"><b>普攻</b> · 撞向敌人攻击，弹道是${{ 'night-snack':'旋转面碗','slacker':'甩出去的咸鱼','all-nighter':'抛物线月亮','big-eater':'旋转饭碗','off-banner':'旋转卡牌','stubborn':'嘴炮气泡','lying-flat':'飞枕头'}[j.id]}。Space闪避翻滚，F开宝箱。</div>` +
+    j.skills.map((sk,i)=>`<div class="skill"><b>技能${i+1} ${sk.emoji} ${sk.name}</b>（冷却${sk.cd}回合）· ${sk.desc}</div>`).join('') +
+    `<p>团团蹲在入口边：「看清啦？三十层在下面等你，别一上来就死给我看。」</p>` +
+    `<button class="confirmbtn" id="jobconfirm">我已知晓，开始冒险</button>`;
+  const pc = $('jobportrait').getContext('2d'); pc.imageSmoothingEnabled=false;
+  pc.drawImage(spriteCanvas(j.id), 8, 8, 152, 152);
+  $('jobconfirm').onclick = () => { confirmed = true; overlay.hidden = true; overlayCard.className='';
+    guideSay(null, '好，勇者。点地图或按方向键走动，撞上去就能打怪。宝箱记得开，卡记得抽。'); renderHud(); };
+}
 function newRun(seed) {
   state = createGame(seed); seedInput.value = seed;
-  particles = []; floaters = []; pathQueue = []; anim = null; facing = 1;
-  renderHud();
+  particles = []; floaters = []; pathQueue = []; anim = null; facing = 1; confirmed = false; afterimages = [];
+  renderHud(); showJobConfirm();
 }
 function readSeed() {
   const raw = seedInput.value.trim();
@@ -914,6 +1305,8 @@ addEventListener('keydown', e => {
   else if (e.key === '>') doAct({ type: 'descend' });
   else if (k === 'r') newRun(state.seed);
   else if (k === 'g') drawCard();
+  else if (e.key === ' ') { e.preventDefault(); doAct({ type:'dodge' }); }
+  else if (k === 'f') doAct({ type:'openChest' });
   else if (['1','2','3'].includes(k)) useSkill(+k - 1);
 });
 $('new').onclick = () => newRun(readSeed());
@@ -921,6 +1314,9 @@ $('random').onclick = () => newRun(Math.floor(Math.random() * 1e9));
 $('potion').onclick = () => doAct({ type: 'potion' });
 $('descend').onclick = () => doAct({ type: 'descend' });
 $('wait').onclick = () => doAct({ type: 'wait' });
+$('dodge').onclick = () => doAct({ type: 'dodge' });
+$('chest').onclick = () => doAct({ type: 'openChest' });
+$('guidecat').onclick = () => guideSay(1);
 $('mute').onclick = e => { setMuted(!isMuted()); e.target.textContent = isMuted() ? '🔇 Muted' : '🔊 Sound'; };
 
 // Hold-to-move pad (140ms repeat, stops next to enemies via pathQueue guard feel).
@@ -936,11 +1332,13 @@ document.querySelectorAll('#pad button').forEach(b => {
 
 // Tap a lit/explored tile to pathfind (presentation BFS; core rules still apply per step).
 cv.addEventListener('pointerdown', e => {
-  if (state.over) return;
+  if (state.over || !confirmed) return;
   const r = cv.getBoundingClientRect();
   const tx = Math.floor(camX + (e.clientX - r.left) / r.width * VIEW_W), ty = Math.floor(camY + (e.clientY - r.top) / r.height * VIEW_H);
   if (tx < 0 || ty < 0 || tx >= W || ty >= H || state.grid[ty][tx] === T.WALL) return;
   if (!state.explored.has(tx + ',' + ty)) return;
+  const chest = state.items.find(it => it.type==='chest' && it.x===tx && it.y===ty);
+  if (chest && Math.abs(tx-state.player.x)+Math.abs(ty-state.player.y) <= 1) { doAct({type:'openChest'}); return; }
   const foe = state.enemies.find(en => en.x === tx && en.y === ty);
   if (foe && Math.abs(tx - state.player.x) + Math.abs(ty - state.player.y) === 1) {
     doAct({ type: 'move', dx: tx - state.player.x, dy: ty - state.player.y }); return;

@@ -1,5 +1,6 @@
 // Executable acceptance tests for Deep Vault. Run: node tests/test.mjs
-import { createGame, act, computeFOV, hasLOS, T, W, H, MAX_FLOOR, CARD_POOL, JOBS } from '../reference/core.js';
+import { createGame, act, computeFOV, hasLOS, openChest, BOSS_TAUNTS, T, W, H, MAX_FLOOR, CARD_POOL, JOBS } from '../reference/core.js';
+import { TUANTUAN_LINES } from '../reference/lines.js';
 
 let pass = 0, fail = 0;
 const ok = (name, cond) => { console.log((cond ? 'PASS' : 'FAIL') + '  ' + name); cond ? pass++ : fail++; };
@@ -152,6 +153,25 @@ ok('higher luck draws rarer cards', rareRate(12) > rareRate(-4));
 const gs = createGame(7); gs.enemies.forEach(e => { e.x = gs.player.x + 1; e.y = gs.player.y; });
 const cdOk = act(gs, {type:'skill',index:1});
 ok('job skill fires and goes on cooldown', cdOk === true && gs.player.cooldowns[1] > 0 && act(gs, {type:'skill',index:1}) === false);
+
+// 15. Fine edition: big map, chests, dodge, card concrete effect, bosses, story, 100 lines
+ok('map expanded to 72x48', W===72 && H===48);
+const gc=createGame(20261228);
+ok('floor has treasure chests', gc.items.some(i=>i.type==='chest'));
+const chest=gc.items.find(i=>i.type==='chest'); const beforePts=gc.player.skillPoints+gc.player.shards+gc.player.luck+gc.player.potions;
+ok('opening chest grants a concrete reward', !!openChest(gc,chest) && (gc.player.skillPoints+gc.player.shards+gc.player.luck+gc.player.potions)>beforePts && !gc.items.includes(chest));
+const gdo=createGame(17); gdo.enemies=[]; gdo.grid[gdo.player.y][gdo.player.x+1]=T.FLOOR; gdo.grid[gdo.player.y][gdo.player.x+2]=T.FLOOR; gdo.lastDir=[1,0];
+const dx0=gdo.player.x;
+ok('dodge rolls 2 cells with cooldown and invuln', act(gdo,{type:'dodge'})===true && gdo.player.x===dx0+2 && gdo.dodgeCd>0 && act(gdo,{type:'dodge'})===false);
+const gdraw=createGame(99); gdraw.player.shards=50; act(gdraw,{type:'draw'});
+ok('draw applies concrete stat effect with feedback', !!gdraw.lastDraw && gdraw.lastDraw.after>gdraw.lastDraw.before && gdraw.lastDraw.collection===1 && !!gdraw.lastDraw.suggestion);
+ok('every card has a concrete effect', CARD_POOL.every(c=>c.effectText && c.amount>=1 && c.flavor));
+function bossAt(floor){ const g=createGame(3); for(let f=1;f<floor;f++){let st=null;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(g.grid[y][x]===T.STAIRS)st={x,y};g.player.x=st.x;g.player.y=st.y;g.enemies=[];act(g,{type:'descend'});} return g.enemies.find(e=>e.kind==='boss'); }
+ok('floor 10 boss is cerberus', bossAt(10)?.bossType==='cerberus');
+ok('floor 20 boss is demon butler', bossAt(20)?.bossType==='demon');
+ok('floor 30 boss is tuantuan', bossAt(30)?.bossType==='tuantuan');
+ok('tuantuan has 12 rotating taunts', BOSS_TAUNTS.length===12 && new Set(BOSS_TAUNTS).size===12);
+ok('fourth-wall lines are 100 unique in 10 categories', TUANTUAN_LINES.length===10 && TUANTUAN_LINES.flatMap(c=>c[1]).length===100 && new Set(TUANTUAN_LINES.flatMap(c=>c[1])).size===100);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
