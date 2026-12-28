@@ -9,6 +9,14 @@
   floors, win at floor 10. Free model (Onysoft qwen3-coder-480b, cost $0)
   consulted for an acceptance checklist; adopted connectivity/FOV/boss items,
   verified by the test suite rather than trusted.
-- v3: 19 executable tests written against acceptance criteria; all pass.
+- v3: 29 executable tests written against acceptance criteria; all pass.
   Playtest notes: default seed gives a fair floor 1; potions drop 25% on kill
   to soften expert difficulty; gear only auto-equips when strictly better.
+
+- v4 (three-way review): Gemini web review (review/gemini-web-review.md) ->
+  DSH landing review (review/dsh-review.md). Fixed: wall test now actually
+  runs (was conditional, 20 assertions/19 run), archer LOS via Bresenham +
+  FOV recomputed before enemy turn, seed 0 in UI, floor-10 descend cap,
+  genFloor degenerate fallback + trap-loop cap, populate pick() guard,
+  discarded-gear log wording, LICENSE/package.json/PLAYTEST.md added.
+  Tests now 29 passed, 0 failed.

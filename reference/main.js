@@ -19,7 +19,7 @@ function newRun(seed) {
 
 function render() {
   const p = state.player;
-  hud.innerHTML = `<span>Floor <b>${state.floor}</b></span><span>HP <b>${p.hp}/${p.maxHp}</b></span>` +
+  hud.innerHTML = `<span>Seed <b>${state.seed}</b></span><span>Floor <b>${state.floor}</b></span><span>HP <b>${p.hp}/${p.maxHp}</b></span>` +
     `<span>Level <b>${p.level}</b> (XP ${p.xp}/${p.level * 20})</span><span>Gold <b>${p.gold}</b></span>` +
     `<span>Potions <b>${p.potions}</b></span><span>${p.weapon.name} +${p.weapon.atk}</span>` +
     `<span>${p.armor.name} +${p.armor.def}</span><span>Kills <b>${p.kills}</b></span><span>Turn ${state.turn}</span>` +
@@ -61,9 +61,10 @@ addEventListener('keydown', e => {
   else if (k === 'q') doAct({ type: 'potion' });
   else if (k === '.') doAct({ type: 'wait' });
   else if (e.key === '>') doAct({ type: 'descend' });
-  else if (k === 'r') newRun(Math.floor(Math.random() * 1e9));
+  else if (k === 'r') newRun(readSeed());
 });
-document.getElementById('new').onclick = () => newRun(parseInt(seedInput.value) || Math.floor(Math.random() * 1e9));
+function readSeed(){ const raw=seedInput.value.trim(); if(raw==='')return Math.floor(Math.random()*1e9); const n=parseInt(raw,10); return Number.isNaN(n)?Math.floor(Math.random()*1e9):(n>>>0); }
+document.getElementById('new').onclick = () => newRun(readSeed());
 document.getElementById('potion').onclick = () => doAct({ type: 'potion' });
 document.getElementById('descend').onclick = () => doAct({ type: 'descend' });
 document.getElementById('wait').onclick = () => doAct({ type: 'wait' });

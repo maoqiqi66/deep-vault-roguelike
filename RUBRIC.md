@@ -7,5 +7,5 @@ Setup: serve reference/ over http, open index.html. Default seed 20261228.
 5. Loot & progression (15): gold/potion/weapon/armor pickup via walking over; better gear auto-equips with log; Q heals (refused at full HP); kills grant XP, level-up raises max HP.
 6. Descent & scaling (15): > on stairs descends; enemy count/strength rises per floor; traps (^) damage once; boss Vault Warden on floors 5 and 10.
 7. Win condition (10): killing floor-10 Warden shows YOU WIN.
-8. Determinism/tests (10): `node tests/test.mjs` prints 19 passed, exit 0.
+8. Determinism/tests (10): `node tests/test.mjs` prints 29 passed, exit 0.
 Pass bar: >=80 with no zero in items 1,2,4,8.

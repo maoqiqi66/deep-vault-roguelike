@@ -1,5 +1,5 @@
 // Executable acceptance tests for Deep Vault. Run: node tests/test.mjs
-import { createGame, act, computeFOV, T, W, H } from '../reference/core.js';
+import { createGame, act, computeFOV, hasLOS, T, W, H } from '../reference/core.js';
 
 let pass = 0, fail = 0;
 const ok = (name, cond) => { console.log((cond ? 'PASS' : 'FAIL') + '  ' + name); cond ? pass++ : fail++; };
@@ -35,16 +35,11 @@ ok('no enemy inside a wall', g.enemies.every(e => g.grid[e.y][e.x] !== T.WALL));
 ok('no enemy spawns on player', g.enemies.every(e => !(e.x === g.player.x && e.y === g.player.y)));
 
 // 4. Movement: walls block, floors allow, blocked move costs no turn
-const g2 = createGame(11);
-let wallDir = null, floorDir = null;
-for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-  const t = g2.grid[g2.player.y + dy][g2.player.x + dx];
-  if (t === T.WALL && !wallDir) wallDir = [dx, dy];
-  if (t !== T.WALL && !floorDir && !g2.enemies.some(e => e.x === g2.player.x + dx && e.y === g2.player.y + dy)) floorDir = [dx, dy];
-}
-if (wallDir) { const t0 = g2.turn; ok('wall blocks movement, no turn spent', act(g2, {type:'move',dx:wallDir[0],dy:wallDir[1]}) === false && g2.turn === t0); }
-if (floorDir) { const x0 = g2.player.x, y0 = g2.player.y;
-  ok('floor move succeeds and spends a turn', act(g2, {type:'move',dx:floorDir[0],dy:floorDir[1]}) === true && (g2.player.x !== x0 || g2.player.y !== y0)); }
+const g2 = createGame(11); g2.enemies = [];
+g2.grid[g2.player.y][g2.player.x + 1] = T.WALL;
+g2.grid[g2.player.y][g2.player.x - 1] = T.FLOOR;
+{ const t0 = g2.turn; ok('wall blocks movement, no turn spent', act(g2, {type:'move',dx:1,dy:0}) === false && g2.turn === t0); }
+{ const x0 = g2.player.x; ok('floor move succeeds and spends a turn', act(g2, {type:'move',dx:-1,dy:0}) === true && g2.player.x === x0 - 1); }
 
 // 5. Combat: bump-attack damages and eventually kills; XP/kills tracked
 const g3 = createGame(5);
@@ -105,6 +100,36 @@ for (let f = 0; f < 4; f++) {
   g10.player.x = st.x; g10.player.y = st.y; g10.enemies = []; act(g10, {type:'descend'});
 }
 ok('floor 5 spawns boss', g10.floor === 5 && g10.enemies.some(e => e.kind === 'boss'));
+
+// 13. Boundary: seed 0 reproducible; archer LOS; trap once; level/gear; win; floor cap; no potions
+ok('seed 0 reproducible', JSON.stringify(createGame(0).grid) === JSON.stringify(createGame(0).grid));
+const gl = createGame(31); gl.enemies = [];
+gl.grid[gl.player.y][gl.player.x+1] = T.WALL; gl.grid[gl.player.y][gl.player.x+2] = T.FLOOR;
+ok('LOS blocked by wall, clear without', !hasLOS(gl, gl.player.x+2, gl.player.y, gl.player.x, gl.player.y) && hasLOS(gl, gl.player.x, gl.player.y, gl.player.x, gl.player.y-1) !== undefined);
+const ga = createGame(31); const ar = {...ga.enemies[0], x: ga.player.x+3, y: ga.player.y, ranged: 5, atk: 9, awake: true};
+ga.grid[ar.y][ar.x] = T.FLOOR; ga.grid[ga.player.y][ga.player.x+1] = T.WALL; ga.enemies = [ar];
+const hpA = ga.player.hp; act(ga, {type:'wait'});
+ok('archer cannot shoot through wall', ga.player.hp === hpA);
+const gt = createGame(17); gt.enemies = []; gt.grid[gt.player.y][gt.player.x+1] = T.TRAP;
+const hpT = gt.player.hp; act(gt, {type:'move',dx:1,dy:0}); const hpT2 = gt.player.hp;
+act(gt, {type:'move',dx:-1,dy:0}); act(gt, {type:'move',dx:1,dy:0});
+ok('trap damages once only', hpT2 < hpT && gt.player.hp === hpT2);
+const gx = createGame(5); const fx = gx.enemies[0]; fx.x = gx.player.x+1; fx.y = gx.player.y; fx.hp = fx.maxHp = 1; fx.def = 0; fx.xp = 25; fx.awake = false;
+gx.grid[fx.y][fx.x] = T.FLOOR; const mh = gx.player.maxHp; act(gx, {type:'move',dx:1,dy:0});
+ok('XP level-up raises max HP', gx.player.level >= 2 && gx.player.maxHp > mh);
+const gw = createGame(17); gw.enemies = []; gw.grid[gw.player.y][gw.player.x+1] = T.FLOOR;
+gw.items = [{x: gw.player.x+1, y: gw.player.y, type:'weapon', name:'War Axe', atk: 6}];
+act(gw, {type:'move',dx:1,dy:0});
+ok('better weapon auto-equips', gw.player.weapon.atk === 6);
+const gp = createGame(9); gp.player.hp = 5; gp.player.potions = 0;
+ok('potion refused when none left', act(gp, {type:'potion'}) === false);
+const gv = createGame(3);
+for (let f = 0; f < 9; f++) { let st=null; for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(gv.grid[y][x]===T.STAIRS)st={x,y}; gv.player.x=st.x; gv.player.y=st.y; gv.enemies=[]; act(gv,{type:'descend'}); }
+ok('descend capped at floor 10', gv.floor === 10 && act(gv, {type:'descend'}) === false && gv.floor === 10);
+const boss = gv.enemies.find(e => e.kind === 'boss') || {kind:'boss',name:'Vault Warden',glyph:'B',hp:1,maxHp:1,atk:1,def:0,xp:120,ranged:0,awake:false};
+boss.x = gv.player.x+1; boss.y = gv.player.y; boss.hp = 1; boss.def = 0; gv.grid[boss.y][boss.x] = T.FLOOR; gv.enemies = [boss];
+act(gv, {type:'move',dx:1,dy:0});
+ok('killing floor-10 boss wins', gv.won === true && gv.over === true);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

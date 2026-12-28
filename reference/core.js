@@ -45,6 +45,10 @@ function genFloor(rng, floor) {
     rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1) });
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) grid[j][i] = T.FLOOR;
   }
+  if (rooms.length < 2) { // degenerate-seed fallback: fixed second room
+    const r={x:W-9,y:H-8,w:7,h:6,cx:W-6,cy:H-5}; rooms.push(r);
+    for(let j=r.y;j<r.y+r.h;j++)for(let i=r.x;i<r.x+r.w;i++)grid[j][i]=T.FLOOR;
+  }
   // Connect room centres in a chain with L corridors (guarantees connectivity).
   const order = [...rooms].sort((a, b) => a.cx - b.cx);
   for (let i = 1; i < order.length; i++) {
@@ -56,8 +60,8 @@ function genFloor(rng, floor) {
   const start = order[0], far = order[order.length - 1];
   grid[far.cy][far.cx] = T.STAIRS;
   // Traps sprinkled on floors away from spawn.
-  let traps = 0;
-  while (traps < 4 + floor) {
+  let traps = 0, trapTries = 0;
+  while (traps < 4 + floor && trapTries++ < 1000) {
     const x = 1 + Math.floor(rng() * (W - 2)), y = 1 + Math.floor(rng() * (H - 2));
     if (grid[y][x] === T.FLOOR && Math.abs(x - start.cx) + Math.abs(y - start.cy) > 6) { grid[y][x] = T.TRAP; traps++; }
   }
@@ -76,7 +80,7 @@ function freeCells(state) {
 function populate(state) {
   const rng = state.rng, floor = state.floor;
   const cells = freeCells(state);
-  const pick = () => cells.splice(Math.floor(rng() * cells.length), 1)[0];
+  const pick = () => cells.length ? cells.splice(Math.floor(rng() * cells.length), 1)[0] : null;
   const pool = ENEMY_TYPES.filter(e => e.minFloor <= floor);
   const n = Math.min(6 + floor * 2, 18);
   for (let i = 0; i < n && cells.length; i++) {
@@ -187,6 +191,12 @@ function distField(state) {
   return dist;
 }
 
+export function hasLOS(state,x0,y0,x1,y1){ // Bresenham, walls between block
+  let dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1,err=dx+dy,x=x0,y=y0;
+  while(!(x===x1&&y===y1)){ if(!(x===x0&&y===y0)&&state.grid[y][x]===T.WALL)return false;
+    const e2=2*err; if(e2>=dy){err+=dy;x+=sx;} if(e2<=dx){err+=dx;y+=sy;} }
+  return true;
+}
 function enemyTurn(state) {
   const p = state.player, dist = distField(state);
   for (const e of [...state.enemies]) {
@@ -198,7 +208,7 @@ function enemyTurn(state) {
     if (manhattan === 1) {
       const dealt = damage(state, p, e.atk, p.armor.def);
       log(state, `The ${e.name} hits you for ${dealt}.`);
-    } else if (e.ranged && manhattan <= e.ranged && state.visible.has(key(e.x, e.y))) {
+    } else if (e.ranged && manhattan <= e.ranged && hasLOS(state,e.x,e.y,p.x,p.y)) {
       const dealt = damage(state, p, e.atk - 1, p.armor.def);
       log(state, `The ${e.name} shoots you for ${dealt}.`);
     } else {
@@ -223,15 +233,16 @@ function pickup(state) {
   else if (it.type === 'gold') { p.gold += it.amount; log(state, `Picked up ${it.amount} gold.`); }
   else if (it.type === 'weapon') {
     if (it.atk > p.weapon.atk) { log(state, `Equipped ${it.name} (+${it.atk} ATK, was ${p.weapon.name}).`); p.weapon = { name: it.name, atk: it.atk }; }
-    else log(state, `Found ${it.name} (+${it.atk} ATK) — worse than your ${p.weapon.name}, left it.`);
+    else log(state, `Found ${it.name} (+${it.atk} ATK) — worse than your ${p.weapon.name}, discarded it.`);
   } else if (it.type === 'armor') {
     if (it.def > p.armor.def) { log(state, `Equipped ${it.name} (+${it.def} DEF, was ${p.armor.name}).`); p.armor = { name: it.name, def: it.def }; }
-    else log(state, `Found ${it.name} (+${it.def} DEF) — no better than your ${p.armor.name}, left it.`);
+    else log(state, `Found ${it.name} (+${it.def} DEF) — no better than your ${p.armor.name}, discarded it.`);
   }
 }
 
 function afterPlayerAction(state) {
   state.turn++;
+  computeFOV(state);
   enemyTurn(state);
   computeFOV(state);
 }
@@ -249,6 +260,7 @@ export function act(state, action) {
     afterPlayerAction(state); return true;
   }
   if (action.type === 'descend') {
+    if (state.floor >= 10) { log(state, 'Floor 10 is the deepest. Slay the Vault Warden to win.'); return false; }
     if (state.grid[p.y][p.x] !== T.STAIRS) { log(state, 'No stairs here. Find the > tile.'); return false; }
     enterFloor(state, state.floor + 1);
     log(state, `You descend to floor ${state.floor}. The dark gets hungrier…`);

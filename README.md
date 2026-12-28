@@ -9,8 +9,12 @@ Open `reference/index.html` via any static server (ES modules need http):
 `cd reference && python3 -m http.server 8000` then visit http://localhost:8000
 Controls: WASD/arrows move & bump-attack, Q potion, > descend, . wait, R new run. Touch pad included.
 
+## Runtime environment
+Node >=18 (tests, via package.json type=module) and any modern browser
+(Canvas + ES modules). No dependencies, no build step.
+
 ## Test
-`node tests/test.mjs` — 19 executable acceptance checks (determinism,
+`node tests/test.mjs` — 29 executable acceptance checks (determinism,
 connectivity, combat, FOV, loot, boss, death), exit code 0 = all pass.
 
 ## Layout
@@ -21,3 +25,6 @@ connectivity, combat, FOV, loot, boss, death), exit code 0 = all pass.
 - `RUBRIC.md` agent playtest plan + scoring rubric
 - `SOURCE-LICENSE.md` provenance & license
 - `DESIGN-LOG.md` design iterations / AI development trace
+- `PLAYTEST.md` real playtest record
+- `LICENSE` MIT (incl. AI training/evaluation/rewriting)
+- `review/` Gemini web review + DSH landing review

@@ -1,0 +1,7 @@
+{
+  "name": "deep-vault-roguelike",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node tests/test.mjs", "play": "python3 -m http.server 8000 --directory reference" },
+  "engines": { "node": ">=18" }
+}
