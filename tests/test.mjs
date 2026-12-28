@@ -1,6 +1,7 @@
 // Executable acceptance tests for Deep Vault. Run: node tests/test.mjs
 import { createGame, act, computeFOV, hasLOS, openChest, BOSS_TAUNTS, T, W, H, MAX_FLOOR, CARD_POOL, JOBS } from '../reference/core.js';
 import { TUANTUAN_LINES } from '../reference/lines.js';
+import { SKILL_ICON_MOTIFS, skillIconMotif, cardArtMotif } from '../reference/sprites.js';
 
 let pass = 0, fail = 0;
 const ok = (name, cond) => { console.log((cond ? 'PASS' : 'FAIL') + '  ' + name); cond ? pass++ : fail++; };
@@ -177,5 +178,8 @@ const gpity=createGame(4242); gpity.player.shards=99; gpity.player.pity=9; act(g
 ok('pity guarantees SR+ on 10th draw and resets', gpity.lastDraw.guaranteed===true && ['SR','SSR','UR'].includes(gpity.lastCard.rarity) && gpity.player.pity===0);
 ok('skills carry icons and kind labels', JOBS.every(j=>j.skills.every(sk=>sk.icon && sk.kindLabel)));
 
+ok('all 21 skills have a named pixel icon motif', JOBS.every(j=>j.skills.every(sk=>SKILL_ICON_MOTIFS[sk.name])) && Object.keys(SKILL_ICON_MOTIFS).length===21 && new Set(Object.values(SKILL_ICON_MOTIFS)).size===21);
+ok('every card has pixel art motif', CARD_POOL.every(c=>!!cardArtMotif(c)));
+ok('unknown skill falls back to star icon', skillIconMotif('不存在的技能')==='star');
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

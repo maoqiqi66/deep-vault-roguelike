@@ -110,6 +110,61 @@ input{background:#1a1626;color:#f0c75e;border:1px solid #5a4a8a;border-radius:8p
 .skill-main{display:flex;flex-direction:column;line-height:1.35}
 .skill-main small{color:#b8ae94;font-size:11.5px}
 
+/* Responsive + detailed edition: no right-edge truncation on phone or desktop */
+html{overflow-x:clip}
+body{width:100%;overflow-x:clip}
+#layout{grid-template-columns:minmax(0,1fr) minmax(260px,300px);width:100%}
+#stage,#side,.panel,#guide,#guidebubble{min-width:0}
+canvas{max-width:100%}
+#minimap{width:100%}
+#hud .chip{max-width:100%}
+#skills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:900px;margin:10px auto 0}
+#skills button{min-width:0;width:100%}
+.skill-icon-canvas{width:42px;height:42px;flex:0 0 42px;image-rendering:pixelated;border-radius:11px;border:1px solid #f0c75e88;background:radial-gradient(circle at 35% 30%,#4a3578,#17122e 75%);box-shadow:inset 0 1px 0 #ffffff33,0 2px 8px #0008;padding:2px}
+.skillbtn.kind-heal .skill-icon-canvas{background:radial-gradient(circle at 35% 30%,#14532d,#0a1f14 75%);border-color:#7ee08a}
+.skillbtn.kind-blast .skill-icon-canvas{background:radial-gradient(circle at 35% 30%,#7f1d1d,#240a0a 75%);border-color:#ff8fab}
+.skillbtn.kind-snipe .skill-icon-canvas{background:radial-gradient(circle at 35% 30%,#713f12,#241603 75%);border-color:#f0c75e}
+.skillbtn.kind-buff .skill-icon-canvas{background:radial-gradient(circle at 35% 30%,#1e3a5f,#0a1626 75%);border-color:#8ecae6}
+.skillbtn.kind-luck .skill-icon-canvas,.skillbtn.kind-freedraw .skill-icon-canvas{background:radial-gradient(circle at 35% 30%,#713f12,#241603 75%);border-color:#ffd166}
+.jobconfirm .skill{display:flex;gap:10px;align-items:center}
+.jobconfirm .skill .skill-icon-canvas{width:46px;height:46px;flex-basis:46px}
+#cardmodal{padding:14px;overflow-y:auto}
+#cardbox{max-width:min(560px,94vw);max-height:calc(100dvh - 28px);overflow-y:auto;padding:4px}
+.gcard{width:min(300px,86vw);padding:18px 16px 20px}
+.gcard .art{width:100%;height:auto;display:block;border-radius:12px;border:1px solid #ffffff2a;image-rendering:pixelated;margin-top:8px}
+.gcard .rarity-ribbon{display:inline-block;padding:3px 14px;border-radius:99px;font-weight:900;letter-spacing:3px;background:#3a3f4d;color:#e8e2d0;border:1px solid #ffffff33}
+.gcard.N{background:linear-gradient(165deg,#343947,#171a22);border-color:#8a93a6}
+.gcard.R{background:linear-gradient(165deg,#17452e,#0a1f14);border-color:#7ee08a;box-shadow:0 0 22px #7ee08a33,inset 0 0 0 2px #7ee08a22}
+.gcard.R .rarity-ribbon{background:#14532d;color:#bbf7d0}
+.gcard.SR{background:linear-gradient(165deg,#17456e,#0a1626);border-color:#67e8f9;box-shadow:0 0 34px #67e8f955,inset 0 0 0 2px #67e8f933}
+.gcard.SR .rarity-ribbon{background:#155e75;color:#cffafe}
+.gcard.SSR{background:linear-gradient(165deg,#6a4a12,#241603);border-color:#f0c75e;box-shadow:0 0 48px #f0c75e88,inset 0 0 0 2px #f0c75e44}
+.gcard.SSR .rarity-ribbon{background:linear-gradient(90deg,#b8862e,#f0c75e);color:#2a1d05}
+.gcard.UR{background:linear-gradient(165deg,#7e1d5a,#200812 70%);border-color:#ff3b6b;box-shadow:0 0 64px #ff3b6baa,inset 0 0 0 2px #ff8fab55}
+.gcard.UR .rarity-ribbon{background:linear-gradient(90deg,#ff3b6b,#a855f7);color:#fff}
+.gcard.SSR:after,.gcard.UR:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.20) 48%,transparent 62%);background-size:250% 100%;animation:cardshine 2.6s linear infinite;pointer-events:none}
+@keyframes cardshine{from{background-position:120% 0}to{background-position:-120% 0}}
+@media(max-width:1024px){
+ #layout{grid-template-columns:minmax(0,1fr)}
+ #side{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));align-items:start}
+ .panel.grow{grid-column:1/-1}
+}
+@media(max-width:640px){
+ body{padding:8px 8px calc(12px + env(safe-area-inset-bottom))}
+ h1{font-size:22px;letter-spacing:2px}
+ header p{font-size:12px;line-height:1.6}
+ #hud{gap:5px;font-size:12px}.chip{padding:4px 8px}.meter{width:48px}
+ #side{grid-template-columns:minmax(0,1fr)}
+ #skills{grid-template-columns:minmax(0,1fr)}
+ #bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));width:100%}
+ #bar button,#bar label{width:100%}
+ #bar input{width:100%}
+ .cardfeedback{padding:12px}
+ .jobconfirm{padding:16px}
+ #overlay{padding:10px 8px}
+ #overlay-card{max-width:96vw}
+}
+
 </style></head>
 <body>
 <header><h1>⚔️ DEEP VAULT</h1><p>30层意识地牢 · 抽热梗卡加点 · 团团在入口等你 · death is permanent</p></header>
@@ -904,15 +959,165 @@ guidecat:['.KK..........KK.','.KFFK.KKKKK.KFFK','.KFFFFKYYYYKFFFFK','..KFFFFFFFF
 };
 Object.assign(SPRITES, EXTRA_SPRITES);
 
+// Fine detail overlays: [x,y,colour] sparkle / blush / emblem pixels per sprite.
+const DETAIL = {
+ 'night-snack':[[3,4,'#fda4af'],[10,4,'#fda4af'],[13,1,'#fef3c7'],[6,8,'#facc15'],[7,8,'#facc15']],
+ 'slacker':[[3,5,'#fda4af'],[9,5,'#fda4af'],[14,3,'#e0f2fe'],[6,8,'#67e8f9']],
+ 'all-nighter':[[4,5,'#a78bfa'],[9,5,'#a78bfa'],[13,4,'#fef3c7'],[12,5,'#ffffff']],
+ 'big-eater':[[3,5,'#fda4af'],[10,5,'#fda4af'],[13,5,'#ffffff'],[6,8,'#facc15']],
+ 'off-banner':[[3,5,'#fda4af'],[10,5,'#fda4af'],[13,3,'#67e8f9'],[6,8,'#facc15'],[7,8,'#facc15']],
+ 'stubborn':[[3,5,'#fda4af'],[10,5,'#fda4af'],[6,8,'#e0f2fe'],[7,9,'#facc15']],
+ 'lying-flat':[[3,5,'#fda4af'],[10,5,'#fda4af'],[13,2,'#fef3c7'],[6,8,'#ffffff']],
+ cerberus:[[2,3,'#ffffff'],[7,3,'#ffffff'],[12,3,'#ffffff'],[7,7,'#facc15']],
+ demon:[[5,4,'#ffffff'],[10,4,'#ffffff'],[7,8,'#facc15'],[8,8,'#facc15']],
+ tuantuan:[[4,5,'#ffffff'],[11,5,'#ffffff'],[3,6,'#ff8fab'],[12,6,'#ff8fab'],[7,1,'#facc15'],[8,1,'#facc15']],
+ guidecat:[[4,5,'#ffffff'],[11,5,'#ffffff'],[3,6,'#ff8fab'],[12,6,'#ff8fab'],[7,1,'#facc15']],
+ boss:[[6,4,'#ffffff'],[9,4,'#ffffff'],[7,7,'#facc15']],
+ wraith:[[5,4,'#ffffff'],[10,4,'#ffffff']], archer:[[12,3,'#fef3c7']],
+ chest:[[7,5,'#ffffff'],[8,5,'#ffffff']],
+};
 const cache = new Map();
+// 48x48 canvas: each logical pixel gets highlight / shade sub-pixels so
+// portraits and map sprites read as shaded pixel art, not flat blocks.
 function spriteCanvas(kind) {
   if (cache.has(kind)) return cache.get(kind);
   const rows = SPRITES[kind] || SPRITES.rat;
-  const c = document.createElement('canvas'); c.width = 16; c.height = 16;
+  const grid = rows.map(r => [...r.padEnd(16, '.')]);
+  while (grid.length < 16) grid.push(Array(16).fill('.'));
+  const c = document.createElement('canvas'); c.width = 48; c.height = 48;
   const x = c.getContext('2d');
-  rows.forEach((row, j) => { [...row.padEnd(16, '.')].forEach((ch, i) => {
-    const col = PAL[ch]; if (col) { x.fillStyle = col; x.fillRect(i, j, 1, 1); } }); });
+  const at = (i, j) => (grid[j] && grid[j][i]) || '.';
+  for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+    const col = PAL[at(i, j)]; if (!col) continue;
+    x.fillStyle = col; x.fillRect(i * 3, j * 3, 3, 3);
+    if (at(i, j - 1) !== at(i, j)) { x.fillStyle = 'rgba(255,255,255,.28)'; x.fillRect(i * 3, j * 3, 3, 1); }
+    if (at(i, j + 1) !== at(i, j)) { x.fillStyle = 'rgba(0,0,0,.30)'; x.fillRect(i * 3, j * 3 + 2, 3, 1); }
+    if (at(i - 1, j) !== at(i, j)) { x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(i * 3, j * 3, 1, 3); }
+    if (at(i, j) === 'E') { x.fillStyle = '#ffffff'; x.fillRect(i * 3, j * 3, 1, 1); }
+  }
+  for (const [i, j, col] of DETAIL[kind] || []) { x.fillStyle = col; x.fillRect(i * 3 + 1, j * 3 + 1, 2, 2); }
   cache.set(kind, c); return c;
+}
+
+// ---- Pixel skill icons: one motif per skill name (21 skills) ----
+const SKILL_ICON_MOTIFS = {
+ '加餐一口':'drumstick','辣椒面':'chili','深夜放毒':'skewer',
+ '带薪摸鱼':'fish','键盘声':'keyboard','准时下班':'clock',
+ '咖啡续命':'coffee','眼睛一闭':'closed-eye','通宵达旦':'owl',
+ '再来一碗':'rice','碗口砸人':'bowl-hit','饭扫光':'plate',
+ '再抽一发':'card-star','歪打正着':'target','保底来了':'rainbow',
+ '我没事':'shield','嘴炮':'speech','就是不服':'flag',
+ '先躺五分钟':'sofa','枕头大战':'pillow','不想动了':'snail',
+};
+function skillIconMotif(name) { return SKILL_ICON_MOTIFS[name] || 'star'; }
+// rects in a 16x16 grid: [x,y,w,h,colour]
+const MOTIFS = {
+ drumstick:[[3,2,7,6,'#e6a15c'],[4,3,5,4,'#f0c75e'],[5,4,2,2,'#fef3c7'],[9,7,3,3,'#e8c39a'],[11,9,3,3,'#ffffff'],[12,8,2,2,'#ffffff']],
+ chili:[[10,1,2,3,'#2e7d4f'],[8,3,5,3,'#e06a6a'],[6,6,5,3,'#d64545'],[4,9,5,3,'#b91c1c'],[3,12,3,2,'#8a3b3b'],[9,4,2,1,'#fda4af']],
+ skewer:[[7,1,2,13,'#9a9078'],[4,2,8,3,'#e06a6a'],[4,6,8,3,'#e6a15c'],[4,10,8,3,'#8a3b3b'],[5,3,2,1,'#fef3c7'],[5,7,2,1,'#fef3c7']],
+ fish:[[2,6,9,5,'#67e8f9'],[11,5,4,3,'#0ea5e9'],[11,9,4,3,'#0ea5e9'],[4,7,2,2,'#14101c'],[6,5,3,2,'#a5f3fc'],[3,4,2,2,'#e0f2fe'],[6,2,2,2,'#e0f2fe']],
+ keyboard:[[1,5,14,7,'#3a3157'],[3,7,2,2,'#e8e2d0'],[6,7,2,2,'#e8e2d0'],[9,7,2,2,'#f0c75e'],[12,7,2,2,'#e8e2d0'],[5,10,6,1,'#b8a6ff']],
+ clock:[[4,2,8,1,'#f0c75e'],[3,3,10,8,'#fef3c7'],[4,11,8,1,'#f0c75e'],[7,5,2,4,'#14101c'],[7,8,4,2,'#14101c'],[5,13,2,2,'#9a9078'],[10,13,2,2,'#9a9078']],
+ coffee:[[3,6,9,7,'#e8e2d0'],[4,7,7,2,'#6a4632'],[12,7,3,4,'#e8e2d0'],[13,8,1,2,'#14101c'],[5,2,2,3,'#b8a6ff'],[9,2,2,3,'#b8a6ff'],[3,13,10,1,'#9a9078']],
+ 'closed-eye':[[2,8,12,2,'#e8c39a'],[4,10,2,2,'#14101c'],[7,10,2,2,'#14101c'],[10,10,2,2,'#14101c'],[11,1,4,4,'#f0c75e'],[13,1,3,4,'#241c3d']],
+ owl:[[3,3,10,10,'#5a4a8a'],[4,2,2,3,'#5a4a8a'],[10,2,2,3,'#5a4a8a'],[5,6,3,3,'#fef3c7'],[9,6,3,3,'#fef3c7'],[6,7,1,1,'#14101c'],[10,7,1,1,'#14101c'],[7,9,2,2,'#f0c75e'],[5,13,2,1,'#f0c75e'],[10,13,2,1,'#f0c75e']],
+ rice:[[5,3,6,3,'#ffffff'],[4,5,8,2,'#fef3c7'],[2,7,12,2,'#3a5a8a'],[4,9,8,3,'#22344f'],[5,12,6,1,'#3a5a8a'],[11,1,2,5,'#e6a15c'],[13,1,2,5,'#e6a15c']],
+ 'bowl-hit':[[2,6,12,2,'#e06a6a'],[4,8,8,4,'#8a3b3b'],[5,12,6,1,'#e06a6a'],[7,1,2,4,'#f0c75e'],[3,2,2,2,'#f0c75e'],[11,2,2,2,'#f0c75e']],
+ plate:[[3,5,10,6,'#e8e2d0'],[5,6,6,4,'#ffffff'],[7,7,2,2,'#f0c75e'],[2,12,12,1,'#9a9078'],[12,2,2,2,'#fef3c7'],[3,2,1,3,'#f0c75e']],
+ 'card-star':[[4,2,8,12,'#581c47'],[5,3,6,10,'#ff3b6b'],[7,5,2,6,'#f0c75e'],[5,7,6,2,'#f0c75e'],[2,4,2,2,'#fef3c7'],[12,10,2,2,'#fef3c7']],
+ target:[[3,3,10,10,'#e8e2d0'],[5,5,6,6,'#e06a6a'],[7,7,2,2,'#ffffff'],[10,1,5,2,'#67e8f9'],[9,2,2,6,'#9a9078']],
+ rainbow:[[2,10,12,2,'#e06a6a'],[3,8,10,2,'#f0c75e'],[4,6,8,2,'#7ee08a'],[5,4,6,2,'#67e8f9'],[2,12,4,3,'#ffffff'],[10,12,4,3,'#ffffff']],
+ shield:[[4,2,8,2,'#c0c8d8'],[3,4,10,5,'#3a5a8a'],[5,9,6,3,'#22344f'],[7,11,2,3,'#22344f'],[7,4,2,7,'#f0c75e'],[5,6,6,2,'#f0c75e']],
+ speech:[[2,3,12,8,'#ffffff'],[5,11,3,3,'#ffffff'],[4,6,8,1,'#14101c'],[4,8,5,1,'#14101c'],[11,8,2,1,'#e06a6a']],
+ flag:[[4,1,2,14,'#9a9078'],[6,2,8,5,'#e06a6a'],[8,3,2,3,'#fef3c7'],[3,14,4,1,'#6a7288']],
+ sofa:[[3,5,10,5,'#b8a6ff'],[2,8,3,5,'#5a4a8a'],[11,8,3,5,'#5a4a8a'],[5,10,6,3,'#8b7fd4'],[4,13,2,2,'#14101c'],[11,13,2,2,'#14101c'],[6,6,4,2,'#e8e2d0']],
+ pillow:[[3,5,10,7,'#e0f2fe'],[2,4,3,3,'#bae6fd'],[11,4,3,3,'#bae6fd'],[2,10,3,3,'#bae6fd'],[11,10,3,3,'#bae6fd'],[6,7,4,3,'#fda4af'],[12,1,2,2,'#fef3c7']],
+ snail:[[6,4,7,7,'#e6a15c'],[8,6,3,3,'#8a5a2e'],[2,10,11,3,'#7ee08a'],[12,7,3,4,'#7ee08a'],[13,4,1,3,'#7ee08a'],[12,3,2,2,'#14101c']],
+ star:[[7,1,2,14,'#f0c75e'],[1,7,14,2,'#f0c75e'],[4,4,8,8,'#fef3c7']],
+};
+function paintMotif(ctx, motif, px, py, size) {
+  const u = size / 16;
+  for (const [x, y, w, h, col] of MOTIFS[motif] || MOTIFS.star) {
+    ctx.fillStyle = col; ctx.fillRect(px + x * u, py + y * u, Math.ceil(w * u), Math.ceil(h * u));
+  }
+}
+function drawSkillIcon(canvas, skillName) {
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = false;
+  paintMotif(ctx, skillIconMotif(skillName), 2, 2, canvas.width - 4);
+}
+
+// ---- Card art: rarity scene + pixel motif per card ----
+const CARD_KEYWORDS = [['鱼','fish'],['躺','sofa'],['摆烂','sofa'],['猫','cat'],['哈基米','cat'],
+ ['遥遥','rocket'],['齿轮','gear'],['锦鲤','koi'],['Aura','orb'],['Gigachad','arm'],
+ ['破防','heart'],['纯爱','heart'],['情绪','heart'],['yyds','crown'],['孤勇','sword'],
+ ['格局','globe'],['多巴胺','rainbow'],['芭比','chili'],['科目','music'],['挖','pick'],
+ ['班味','coffee'],['牛马','coffee'],['电子','phone'],['Skibidi','music'],['Rizz','spark'],
+ ['Sigma','shield'],['Ohio','globe'],['NPC','ghost'],['Grass','clover'],['Delulu','moon'],
+ ['Brainrot','brain'],['Fanum','plate'],['Gyatt','heart'],['Slay','spark'],['显眼','crown'],
+ ['特种兵','boot'],['松弛','clover'],['尊嘟','heart'],['栓Q','speech'],['谢谢','music'],
+ ['退退','shield'],['内卷','gear'],['美拉德','coffee'],['绝绝','spark'],['i人','moon'],
+ ['e人','spark'],['Mewing','speech'],['Based','shield'],['No Cap','crown'],['Touch','clover']];
+const CARD_FALLBACK = ['star','moon','coin','bolt','gem','clover','sword','shield'];
+function cardArtMotif(card) {
+  const hit = CARD_KEYWORDS.find(([k]) => card.name.includes(k));
+  return hit ? hit[1] : CARD_FALLBACK[card.id % CARD_FALLBACK.length];
+}
+const CARD_MOTIFS = { ...MOTIFS,
+ cat:[[3,3,3,4,'#fda4af'],[10,3,3,4,'#fda4af'],[4,5,8,7,'#fbcfe8'],[5,8,2,2,'#14101c'],[9,8,2,2,'#14101c'],[7,10,2,1,'#be185d'],[2,9,2,1,'#ffffff'],[12,9,2,1,'#ffffff']],
+ rocket:[[7,1,3,8,'#e8e2d0'],[7,1,3,2,'#e06a6a'],[5,8,2,4,'#e06a6a'],[10,8,2,4,'#e06a6a'],[7,10,3,4,'#f0c75e'],[8,13,1,2,'#ff8fab'],[8,4,1,2,'#67e8f9']],
+ gear:[[6,2,4,12,'#c0c8d8'],[2,6,12,4,'#c0c8d8'],[4,4,8,8,'#9aa6ba'],[6,6,4,4,'#241c3d'],[7,7,2,2,'#f0c75e']],
+ koi:[[2,7,9,5,'#f97316'],[11,6,4,3,'#ea580c'],[11,10,4,3,'#ea580c'],[4,8,2,2,'#14101c'],[6,6,3,2,'#fdba74'],[7,9,2,2,'#ffffff'],[3,3,2,2,'#67e8f9'],[12,13,3,1,'#67e8f9']],
+ orb:[[5,4,6,8,'#a78bfa'],[4,6,8,4,'#8b5cf6'],[6,5,2,2,'#ffffff'],[3,13,10,1,'#f0c75e'],[2,2,2,2,'#fef3c7'],[12,3,2,2,'#fef3c7']],
+ arm:[[4,8,8,5,'#e8c39a'],[9,4,5,6,'#e8c39a'],[11,2,3,3,'#e8c39a'],[3,12,4,3,'#3a5a8a']],
+ crown:[[2,6,3,6,'#f0c75e'],[6,4,4,8,'#f0c75e'],[11,6,3,6,'#f0c75e'],[3,12,10,2,'#b8862e'],[7,8,2,2,'#ff3b6b'],[3,4,2,2,'#fef3c7'],[11,4,2,2,'#fef3c7']],
+ heart:[[3,4,4,4,'#ff3b6b'],[9,4,4,4,'#ff3b6b'],[3,7,10,3,'#e11d48'],[5,10,6,2,'#be123c'],[7,12,2,2,'#9f1239'],[4,5,2,2,'#fda4af']],
+ sword:[[10,1,3,8,'#e8e2d0'],[8,8,6,2,'#f0c75e'],[5,10,3,4,'#8a5a2e'],[4,13,3,2,'#6a4632']],
+ globe:[[4,3,8,10,'#67e8f9'],[4,6,8,2,'#2e7d4f'],[7,3,2,10,'#2e7d4f'],[5,4,2,2,'#ffffff']],
+ music:[[9,2,5,3,'#f0c75e'],[9,2,2,10,'#e8e2d0'],[13,2,2,9,'#e8e2d0'],[6,11,5,3,'#ff8fab'],[11,10,5,3,'#b8a6ff']],
+ pick:[[2,3,12,3,'#c0c8d8'],[7,5,2,10,'#8a5a2e'],[2,6,3,2,'#9aa6ba'],[11,6,3,2,'#9aa6ba']],
+ phone:[[5,1,6,14,'#14101c'],[6,3,4,9,'#67e8f9'],[7,13,2,1,'#e8e2d0']],
+ spark:[[7,1,2,6,'#fef3c7'],[7,9,2,6,'#f0c75e'],[1,7,6,2,'#fef3c7'],[9,7,6,2,'#f0c75e'],[6,6,4,4,'#ffffff']],
+ ghost:[[4,3,8,9,'#e8e2d0'],[5,6,2,2,'#14101c'],[9,6,2,2,'#14101c'],[4,12,2,3,'#e8e2d0'],[7,12,2,3,'#e8e2d0'],[10,12,2,3,'#e8e2d0']],
+ clover:[[4,4,4,4,'#2e7d4f'],[8,4,4,4,'#2e7d4f'],[4,8,4,4,'#3d9a5f'],[8,8,4,4,'#3d9a5f'],[7,11,2,4,'#2e7d4f']],
+ moon:[[5,2,7,12,'#fef3c7'],[8,2,6,12,'#241c3d'],[3,3,2,2,'#ffffff']],
+ brain:[[4,4,8,7,'#fda4af'],[3,6,3,4,'#f9a8d4'],[10,6,3,4,'#f9a8d4'],[7,4,2,8,'#be185d'],[5,6,2,1,'#be185d'],[9,8,2,1,'#be185d']],
+ boot:[[5,2,5,8,'#e06a6a'],[5,10,9,3,'#8a3b3b'],[3,13,12,2,'#e8e2d0']],
+ coin:[[4,3,8,10,'#f0c75e'],[6,5,4,6,'#fef3c7'],[7,6,2,4,'#b8862e']],
+ bolt:[[8,1,5,6,'#facc15'],[5,7,5,2,'#facc15'],[4,9,5,6,'#eab308']],
+ gem:[[4,4,8,3,'#67e8f9'],[5,7,6,3,'#0ea5e9'],[7,10,2,4,'#155e75'],[6,5,2,2,'#ffffff']],
+};
+const RARITY_BG = { N:['#2b2f3a','#171a22'], R:['#123524','#0a1f14'], SR:['#12304a','#0a1626'],
+  SSR:['#4a3208','#241603'], UR:['#581c47','#200812'] };
+function drawCardArt(canvas, card) {
+  const ctx = canvas.getContext('2d'), W2 = canvas.width, H2 = canvas.height;
+  const [top, bottom] = RARITY_BG[card.rarity] || RARITY_BG.N;
+  const grad = ctx.createLinearGradient(0, 0, 0, H2);
+  grad.addColorStop(0, top); grad.addColorStop(1, bottom);
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, W2, H2);
+  ctx.imageSmoothingEnabled = false;
+  let seed = (card.id + 1) * 2654435761 >>> 0;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 42; i++) {
+    ctx.fillStyle = rnd() < .25 ? '#fef3c7' : 'rgba(255,255,255,.55)';
+    ctx.fillRect(Math.floor(rnd() * W2 / 3) * 3, Math.floor(rnd() * H2 / 3) * 3, 3, 3);
+  }
+  if (card.rarity === 'SSR' || card.rarity === 'UR') {
+    ctx.save(); ctx.translate(W2 / 2, H2 / 2);
+    ctx.fillStyle = card.rarity === 'UR' ? 'rgba(255,59,107,.16)' : 'rgba(240,199,94,.15)';
+    for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.fillRect(0, -3, W2 * .62, 6); }
+    ctx.restore();
+  }
+  ctx.fillStyle = 'rgba(0,0,0,.38)';
+  ctx.beginPath(); ctx.ellipse(W2 / 2, H2 - 14, W2 * .30, 8, 0, 0, 7); ctx.fill();
+  const size = Math.min(W2, H2) * .82;
+  const motif = cardArtMotif(card);
+  const rects = CARD_MOTIFS[motif] || MOTIFS[motif] || MOTIFS.star;
+  const u = size / 16, ox = (W2 - size) / 2, oy = (H2 - size) / 2 - 4;
+  for (const [x, y, w, h, col] of rects) {
+    ctx.fillStyle = col; ctx.fillRect(ox + x * u, oy + y * u, Math.ceil(w * u), Math.ceil(h * u));
+  }
 }
 function drawSprite(ctx, kind, px, py, size, flip = false, alpha = 1, flash = false) {
   const img = spriteCanvas(kind);
@@ -1102,7 +1307,8 @@ function renderHud() {
   $('drawbtn').onclick = drawCard;
   document.querySelectorAll('[data-alloc]').forEach(b => b.onclick = () => { doAct({ type: 'allocate', stat: b.dataset.alloc }); sfx('pickup'); });
   $('skills').innerHTML = p.job.skills.map((sk, i) =>
-    `<button data-skill="${i}" class="skillbtn kind-${sk.kind}" ${p.cooldowns[i] ? 'disabled' : ''} title="${sk.desc}"><span class="skill-icon">${sk.icon}</span><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1}${p.cooldowns[i] ? ' · 冷却' + p.cooldowns[i] : ' · 就绪'}</small></span></button>`).join('');
+    `<button data-skill="${i}" class="skillbtn kind-${sk.kind}" ${p.cooldowns[i] ? 'disabled' : ''} title="${sk.desc}"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1}${p.cooldowns[i] ? ' · 冷却' + p.cooldowns[i] : ' · 就绪'}</small></span></button>`).join('');
+  document.querySelectorAll('[data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
   document.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => useSkill(+b.dataset.skill));
   const boss = state.enemies.find(e => e.kind === 'boss' && state.visible.has(e.x + ',' + e.y));
   $('bossbar').hidden = !boss;
@@ -1263,8 +1469,8 @@ function drawCard() {
   const stars = {N:'★',R:'★★',SR:'★★★',SSR:'★★★★',UR:'★★★★★'}[c.rarity];
   $('cardbox').innerHTML =
     `<div class="gcard ${c.rarity}"><div class="no">No.${c.id+1}/48 · ${d.isNew?'新卡入图鉴':'重复卡'}</div>` +
-    `<div style="letter-spacing:3px;color:#f0c75e">${c.rarity}</div><div class="stars">${stars}</div>` +
-    `<div class="emoji">${c.emoji}</div><div class="cname">${c.name}</div><div class="cen">${c.en}</div>` +
+    `<div><span class="rarity-ribbon">${c.rarity}</span></div><div class="stars">${stars}</div>` +
+    `<canvas class="art" id="cardart" width="264" height="198"></canvas><div class="cname">${c.emoji} ${c.name}</div><div class="cen">${c.en}</div>` +
     `<div class="effect">立刻生效：${c.statLabel} ${d.before} → ${d.after}（+${c.amount}）</div>` +
     `<div class="pts">✨ 技能点 +${c.points}</div><div class="flavor">${c.flavor}</div></div>` +
     `<div class="cardfeedback">🎉 抽到 <b>${c.rarity} · ${c.name}</b>${d.isNew?'（新卡）':'（重复卡，转化碎片 +'+d.dupBonus+'）'}<br>` +
@@ -1277,6 +1483,7 @@ function drawCard() {
     `<div class="alloc">${[['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']].map(([k,label])=>`<button data-cardalloc="${k}">${label} +1</button>`).join('')}</div></div>` +
     `<button onclick="document.getElementById('cardmodal').hidden=true">收下，继续冒险</button>`;
   $('cardmodal').hidden = false;
+  drawCardArt($('cardart'), c);
   document.querySelectorAll('[data-cardalloc]').forEach(b => b.onclick = () => {
     const pts = state.player.skillPoints;
     doAct({ type:'allocate', stat:b.dataset.cardalloc });
@@ -1308,11 +1515,16 @@ function showJobConfirm() {
     `<span class="tag">你抽到的职业</span><h2>${j.emoji} ${j.name}</h2><p>${j.en} · ${j.desc}</p>` +
     stats.map(([label,v])=>`<div class="stat"><span>${label}</span><span class="bar"><i style="width:${Math.max(4,Math.min(100,v*10))}%"></i></span><b>${v}</b></div>`).join('') +
     `<div class="skill"><b>普攻</b> · 撞向敌人攻击，弹道是${{ 'night-snack':'旋转面碗','slacker':'甩出去的咸鱼','all-nighter':'抛物线月亮','big-eater':'旋转饭碗','off-banner':'旋转卡牌','stubborn':'嘴炮气泡','lying-flat':'飞枕头'}[j.id]}。Space闪避翻滚，F开宝箱。</div>` +
-    j.skills.map((sk,i)=>`<div class="skill"><span class="skill-icon kind-${sk.kind}">${sk.icon}</span> <b>技能${i+1} ${sk.name}</b>（${sk.kindLabel} · 冷却${sk.cd}回合）· ${sk.desc}</div>`).join('') +
+    j.skills.map((sk,i)=>`<div class="skill"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span><b>技能${i+1} ${sk.name}</b>（${sk.kindLabel} · 冷却${sk.cd}回合）· ${sk.desc}</span></div>`).join('') +
     `<p>团团蹲在入口边：「看清啦？三十层在下面等你，别一上来就死给我看。」</p>` +
     `<button class="confirmbtn" id="jobconfirm">我已知晓，开始冒险</button>`;
   const pc = $('jobportrait').getContext('2d'); pc.imageSmoothingEnabled=false;
-  pc.drawImage(spriteCanvas(j.id), 8, 8, 152, 152);
+  for (let i = 0; i < 46; i++) { pc.fillStyle = i % 5 ? 'rgba(255,255,255,.55)' : '#fef3c7';
+    pc.fillRect((i * 53) % 164, (i * 37) % 118, 3, 3); }
+  pc.fillStyle = 'rgba(240,199,94,.20)'; pc.beginPath(); pc.arc(84, 76, 58, 0, 7); pc.fill();
+  pc.fillStyle = 'rgba(0,0,0,.42)'; pc.beginPath(); pc.ellipse(84, 152, 52, 9, 0, 0, 7); pc.fill();
+  pc.drawImage(spriteCanvas(j.id), 8, 4, 152, 152);
+  document.querySelectorAll('#overlay-card [data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
   $('jobconfirm').onclick = () => { confirmed = true; overlay.hidden = true; overlayCard.className='';
     guideSay(null, '好，勇者。点地图或按方向键走动，撞上去就能打怪。宝箱记得开，卡记得抽。'); renderHud(); };
 }

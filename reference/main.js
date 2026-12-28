@@ -1,5 +1,5 @@
 import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL } from './core.js';
-import { drawSprite, spriteCanvas } from './sprites.js';
+import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt } from './sprites.js';
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
@@ -127,7 +127,8 @@ function renderHud() {
   $('drawbtn').onclick = drawCard;
   document.querySelectorAll('[data-alloc]').forEach(b => b.onclick = () => { doAct({ type: 'allocate', stat: b.dataset.alloc }); sfx('pickup'); });
   $('skills').innerHTML = p.job.skills.map((sk, i) =>
-    `<button data-skill="${i}" class="skillbtn kind-${sk.kind}" ${p.cooldowns[i] ? 'disabled' : ''} title="${sk.desc}"><span class="skill-icon">${sk.icon}</span><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1}${p.cooldowns[i] ? ' · 冷却' + p.cooldowns[i] : ' · 就绪'}</small></span></button>`).join('');
+    `<button data-skill="${i}" class="skillbtn kind-${sk.kind}" ${p.cooldowns[i] ? 'disabled' : ''} title="${sk.desc}"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1}${p.cooldowns[i] ? ' · 冷却' + p.cooldowns[i] : ' · 就绪'}</small></span></button>`).join('');
+  document.querySelectorAll('[data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
   document.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => useSkill(+b.dataset.skill));
   const boss = state.enemies.find(e => e.kind === 'boss' && state.visible.has(e.x + ',' + e.y));
   $('bossbar').hidden = !boss;
@@ -288,8 +289,8 @@ function drawCard() {
   const stars = {N:'★',R:'★★',SR:'★★★',SSR:'★★★★',UR:'★★★★★'}[c.rarity];
   $('cardbox').innerHTML =
     `<div class="gcard ${c.rarity}"><div class="no">No.${c.id+1}/48 · ${d.isNew?'新卡入图鉴':'重复卡'}</div>` +
-    `<div style="letter-spacing:3px;color:#f0c75e">${c.rarity}</div><div class="stars">${stars}</div>` +
-    `<div class="emoji">${c.emoji}</div><div class="cname">${c.name}</div><div class="cen">${c.en}</div>` +
+    `<div><span class="rarity-ribbon">${c.rarity}</span></div><div class="stars">${stars}</div>` +
+    `<canvas class="art" id="cardart" width="264" height="198"></canvas><div class="cname">${c.emoji} ${c.name}</div><div class="cen">${c.en}</div>` +
     `<div class="effect">立刻生效：${c.statLabel} ${d.before} → ${d.after}（+${c.amount}）</div>` +
     `<div class="pts">✨ 技能点 +${c.points}</div><div class="flavor">${c.flavor}</div></div>` +
     `<div class="cardfeedback">🎉 抽到 <b>${c.rarity} · ${c.name}</b>${d.isNew?'（新卡）':'（重复卡，转化碎片 +'+d.dupBonus+'）'}<br>` +
@@ -302,6 +303,7 @@ function drawCard() {
     `<div class="alloc">${[['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']].map(([k,label])=>`<button data-cardalloc="${k}">${label} +1</button>`).join('')}</div></div>` +
     `<button onclick="document.getElementById('cardmodal').hidden=true">收下，继续冒险</button>`;
   $('cardmodal').hidden = false;
+  drawCardArt($('cardart'), c);
   document.querySelectorAll('[data-cardalloc]').forEach(b => b.onclick = () => {
     const pts = state.player.skillPoints;
     doAct({ type:'allocate', stat:b.dataset.cardalloc });
@@ -333,11 +335,16 @@ function showJobConfirm() {
     `<span class="tag">你抽到的职业</span><h2>${j.emoji} ${j.name}</h2><p>${j.en} · ${j.desc}</p>` +
     stats.map(([label,v])=>`<div class="stat"><span>${label}</span><span class="bar"><i style="width:${Math.max(4,Math.min(100,v*10))}%"></i></span><b>${v}</b></div>`).join('') +
     `<div class="skill"><b>普攻</b> · 撞向敌人攻击，弹道是${{ 'night-snack':'旋转面碗','slacker':'甩出去的咸鱼','all-nighter':'抛物线月亮','big-eater':'旋转饭碗','off-banner':'旋转卡牌','stubborn':'嘴炮气泡','lying-flat':'飞枕头'}[j.id]}。Space闪避翻滚，F开宝箱。</div>` +
-    j.skills.map((sk,i)=>`<div class="skill"><span class="skill-icon kind-${sk.kind}">${sk.icon}</span> <b>技能${i+1} ${sk.name}</b>（${sk.kindLabel} · 冷却${sk.cd}回合）· ${sk.desc}</div>`).join('') +
+    j.skills.map((sk,i)=>`<div class="skill"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span><b>技能${i+1} ${sk.name}</b>（${sk.kindLabel} · 冷却${sk.cd}回合）· ${sk.desc}</span></div>`).join('') +
     `<p>团团蹲在入口边：「看清啦？三十层在下面等你，别一上来就死给我看。」</p>` +
     `<button class="confirmbtn" id="jobconfirm">我已知晓，开始冒险</button>`;
   const pc = $('jobportrait').getContext('2d'); pc.imageSmoothingEnabled=false;
-  pc.drawImage(spriteCanvas(j.id), 8, 8, 152, 152);
+  for (let i = 0; i < 46; i++) { pc.fillStyle = i % 5 ? 'rgba(255,255,255,.55)' : '#fef3c7';
+    pc.fillRect((i * 53) % 164, (i * 37) % 118, 3, 3); }
+  pc.fillStyle = 'rgba(240,199,94,.20)'; pc.beginPath(); pc.arc(84, 76, 58, 0, 7); pc.fill();
+  pc.fillStyle = 'rgba(0,0,0,.42)'; pc.beginPath(); pc.ellipse(84, 152, 52, 9, 0, 0, 7); pc.fill();
+  pc.drawImage(spriteCanvas(j.id), 8, 4, 152, 152);
+  document.querySelectorAll('#overlay-card [data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
   $('jobconfirm').onclick = () => { confirmed = true; overlay.hidden = true; overlayCard.className='';
     guideSay(null, '好，勇者。点地图或按方向键走动，撞上去就能打怪。宝箱记得开，卡记得抽。'); renderHud(); };
 }
