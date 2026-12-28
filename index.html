@@ -165,7 +165,6 @@ canvas{max-width:100%}
  #overlay-card{max-width:96vw}
 }
 
-
 /* --- Fix edition: start screen, card modal, cute Tuantuan, fine pixels, no linear loading feel --- */
 *{-webkit-tap-highlight-color:transparent}
 button{touch-action:manipulation;transition:transform .18s cubic-bezier(.2,1.4,.4,1),filter .18s ease,box-shadow .18s ease;position:relative;overflow:hidden}
@@ -191,6 +190,23 @@ button:active:after{transform:translateX(130%)}
 
 #attackbtn{display:block;width:min(420px,94vw);margin:12px auto 4px;padding:16px;font-size:20px;font-weight:900;letter-spacing:3px;color:#fff7ed;background:linear-gradient(160deg,#e11d48,#7f1d1d);border:2px solid #f0c75e;border-radius:16px;box-shadow:0 6px 0 #450a0a,0 16px 38px rgba(225,29,72,.35)}
 #attackbtn:active{transform:translateY(3px) scale(.98);box-shadow:0 2px 0 #450a0a}
+
+/* Route nodes + stat flash + shake */
+.chip.stat{border-color:#5a4a8a;background:#1e1832ee}
+.chip.stat.flash{animation:statflash 1.2s ease-out;border-color:#f0c75e}
+.chip .delta{color:#7ee08a;font-weight:800}
+@keyframes statflash{0%{background:#f0c75e;color:#2a1d05;transform:scale(1.14)}100%{transform:scale(1)}}
+.shake{animation:shake .4s ease-in-out}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#build .alloc button small,#cardalloc button small{color:#b8ae94;font-size:11px}
+#route{font-size:13px;line-height:1.7;color:#cfc6a8}
+.route-now b{color:#f0c75e}
+.route-line{display:flex;align-items:center;flex-wrap:wrap;gap:2px;margin:7px 0}
+.node{display:inline-grid;place-items:center;width:27px;height:27px;border-radius:50%;border:2px solid #3a3157;background:#0e0c1a;font-size:13px;opacity:.45}
+.node.done{opacity:.85;border-color:#5a4a8a}
+.node.cur{opacity:1;border-color:#f0c75e;background:#3a2c10;box-shadow:0 0 12px #f0c75e66;transform:scale(1.18)}
+.node-link{width:7px;height:2px;background:#3a3157}
+.route-meta b{color:#f0c75e}
 </style></head>
 <body>
 <header><h1>⚔️ DEEP VAULT</h1><p>30层意识地牢 · 抽热梗卡加点 · 团团在入口等你 · death is permanent</p></header>
@@ -204,6 +220,7 @@ button:active:after{transform:translateX(130%)}
   <aside id="side">
     <div class="panel" id="guidepanel"><h2>🐱 团团 · 新手向导（？）</h2><div id="guide"><canvas id="guidecat" width="72" height="72"></canvas><div id="guidebubble">团团蹲在入口边，假装没在看你。</div></div><div id="guidemeta"></div></div>
     <div class="panel"><h2>🗺️ Minimap · 小地图</h2><canvas id="minimap" width="288" height="192"></canvas></div>
+    <div class="panel"><h2>🧭 Route · 本层路线</h2><div id="route"></div></div>
     <div class="panel"><h2>🎭 Job · 职业</h2><div id="job"></div></div>
     <div class="panel"><h2>🎰 Meme Gacha · 抽卡加点</h2><div id="build"></div></div>
     <div class="panel"><h2>🎒 Equipment</h2><div id="equip"></div></div>
@@ -505,6 +522,39 @@ for (const j of JOBS) j.skills = JOB_SKILLS[j.id];
 const SKILL_KIND_LABEL = {heal:'治疗',blast:'范围',snipe:'单体',buff:'增益',luck:'幸运',freedraw:'抽卡'};
 for (const j of JOBS) for (const sk of j.skills) { sk.icon = sk.emoji; sk.kindLabel = SKILL_KIND_LABEL[sk.kind] || sk.kind; }
 
+
+// Memory rooms: each floor's rooms are themed fragments of the hero's life
+// before falling asleep; node types turn the map into a route of choices.
+const MEMORY_THEMES = [
+ {id:'snack', name:'夜宵摊', icon:'🍜', fragment:'深夜的炒粉摊，老板记得你不要香菜', carpet:'rgba(230,161,92,.16)'},
+ {id:'classroom', name:'教室', icon:'🏫', fragment:'最后一排靠窗，粉笔灰在阳光里飘', carpet:'rgba(142,202,230,.14)'},
+ {id:'rooftop', name:'天台', icon:'🌃', fragment:'天台的风很大，你和朋友数过星星', carpet:'rgba(167,139,250,.16)'},
+ {id:'store', name:'便利店', icon:'🏪', fragment:'凌晨的便利店，关东煮的热气糊了玻璃', carpet:'rgba(126,224,138,.14)'},
+ {id:'library', name:'书房', icon:'📚', fragment:'台灯下没看完的那本书，夹着一张车票', carpet:'rgba(240,199,94,.14)'},
+ {id:'garden', name:'小花园', icon:'🌸', fragment:'楼下花园的长椅，猫在上面晒太阳', carpet:'rgba(253,164,175,.16)'},
+ {id:'arcade', name:'游戏厅', icon:'🕹️', fragment:'街机厅的最后一枚币，你让给了旁边的小孩', carpet:'rgba(103,232,249,.14)'},
+ {id:'ward', name:'病房走廊', icon:'🏥', fragment:'走廊尽头的灯，消毒水味，还有呼噜声', carpet:'rgba(203,213,225,.16)'},
+];
+const NODE_TYPES = {
+ start:{name:'入口',icon:'🐾'}, stairs:{name:'下楼口',icon:'✨'},
+ battle:{name:'战斗房',icon:'⚔️'}, elite:{name:'精英房',icon:'👹'},
+ treasure:{name:'宝藏房',icon:'🎁'}, rest:{name:'休息房',icon:'🛏️'},
+ shop:{name:'小卖部',icon:'🛒'}, event:{name:'事件房',icon:'❓'},
+ memory:{name:'记忆房',icon:'🧩'},
+};
+// One-screen totals so every point spent is visible where it landed.
+function totalStats(state) {
+  const p = state.player;
+  return {
+    atk: 2 + p.weapon.atk + p.bonus.atk + p.temp.atk + Math.floor(p.level / 2),
+    def: p.armor.def + p.bonus.def + p.temp.def,
+    hp: p.maxHp, crit: 5 + p.bonus.crit * 2,
+    speed: Math.min(50, (p.bonus.speed + p.temp.speed) * 2),
+    luck: p.luck,
+  };
+}
+const STAT_TOTAL_LABEL = {atk:'总攻击',def:'总防御',hp:'生命上限',crit:'暴击率%',speed:'闪避率%',luck:'幸运'};
+
 function genFloor(rng, floor) {
   const grid = Array.from({ length: H }, () => Array(W).fill(T.WALL));
   const rooms = [];
@@ -530,13 +580,23 @@ function genFloor(rng, floor) {
   }
   const start = order[0], far = order[order.length - 1];
   grid[far.cy][far.cx] = T.STAIRS;
+  // Route nodes + memory themes: a shuffled deck so every floor offers
+  // real choices (elite/shop/rest/event/treasure/memory), not just corridors.
+  const deck = ['memory','memory','memory','elite','treasure','treasure','rest','shop','event','event','battle','battle','battle','battle','battle','battle'];
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  const themeBase = Math.floor(rng() * MEMORY_THEMES.length);
+  order.forEach((room, i) => {
+    room.theme = MEMORY_THEMES[(themeBase + i * 3 + floor) % MEMORY_THEMES.length];
+    room.node = room === start ? 'start' : room === far ? 'stairs' : (deck[i % deck.length] || 'battle');
+    room.idx = i;
+  });
   // Traps sprinkled on floors away from spawn.
   let traps = 0, trapTries = 0;
   while (traps < 4 + floor && trapTries++ < 1000) {
     const x = 1 + Math.floor(rng() * (W - 2)), y = 1 + Math.floor(rng() * (H - 2));
     if (grid[y][x] === T.FLOOR && Math.abs(x - start.cx) + Math.abs(y - start.cy) > 6) { grid[y][x] = T.TRAP; traps++; }
   }
-  return { grid, rooms, start: { x: start.cx, y: start.cy }, stairs: { x: far.cx, y: far.cy } };
+  return { grid, rooms: order, start: { x: start.cx, y: start.cy }, stairs: { x: far.cx, y: far.cy } };
 }
 
 function freeCells(state) {
@@ -588,7 +648,7 @@ function createGame(seed = 12345) {
               weapon: WEAPONS[0], armor: ARMORS[0], kills: 0,
               shards: 12, skillPoints: 0, luck: 0, pity: 0, cards: [], job: null,
               bonus: { atk: 0, def: 0, hp: 0, crit: 0, speed: 0 }, cooldowns: [0,0,0], temp: { atk:0, def:0, speed:0, turns:0 } },
-    enemies: [], items: [], grid: null, explored: new Set(), visible: new Set(), deaths:0, wallHits:0, idleTurns:0, lastDir:[1,0], dodgeCd:0, invuln:0, guideUsed:new Set(), guideLine:'', bossTauntIdx:0,
+    enemies: [], items: [], grid: null, rooms: [], currentRoom: -1, visitedRooms: [], memory: [], lastNodeEvent: null, tuantuanWallTurn: 0, explored: new Set(), visible: new Set(), deaths:0, wallHits:0, idleTurns:0, lastDir:[1,0], dodgeCd:0, invuln:0, guideUsed:new Set(), guideLine:'', bossTauntIdx:0,
   };
   const job = JOBS[Math.floor(rng() * JOBS.length)];
   state.player.job = job; state.player.luck = job.luck;
@@ -604,8 +664,9 @@ function createGame(seed = 12345) {
 
 function enterFloor(state, floor) {
   state.floor = floor;
-  const { grid, start } = genFloor(state.rng, floor);
-  state.grid = grid; state.enemies = []; state.items = [];
+  const { grid, rooms, start } = genFloor(state.rng, floor);
+  state.grid = grid; state.rooms = rooms; state.enemies = []; state.items = [];
+  state.visitedRooms = [0]; state.currentRoom = 0; state.lastNodeEvent = null;
   state.player.x = start.x; state.player.y = start.y;
   state.explored = new Set();
   populate(state);
@@ -765,6 +826,104 @@ function pickup(state) {
   }
 }
 
+
+function roomAt(state, x, y) {
+  return state.rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) || null;
+}
+// Entering a route node fires its event once per floor.
+function nodeEvent(state, room) {
+  const p = state.player;
+  const node = NODE_TYPES[room.node], theme = room.theme;
+  let text = '';
+  if (room.node === 'memory') {
+    if (!state.memory.includes(theme.id)) state.memory.push(theme.id);
+    const heal = Math.min(6, p.maxHp - p.hp); p.hp += heal;
+    text = `🧩 记忆碎片 ${state.memory.length}/${MEMORY_THEMES.length}：「${theme.fragment}」${heal ? ` 回血 +${heal}` : ''}`;
+  } else if (room.node === 'rest') {
+    const heal = Math.min(12, p.maxHp - p.hp); p.hp += heal;
+    text = `🛏️ ${theme.name}休息房：躺了一会儿，回血 +${heal}。团团在门口放哨。`;
+  } else if (room.node === 'shop') {
+    if (p.gold >= 30) { p.gold -= 30; p.potions++; p.shards += 5; text = '🛒 小卖部：花30金币买了药水+1、抽卡碎片+5。老板是只戴围裙的史莱姆。'; }
+    else text = `🛒 小卖部：药水30金币，你只有${p.gold}。老板说先欠着，团团替你记下了。`;
+  } else if (room.node === 'treasure') {
+    p.shards += 10; text = `🎁 ${theme.name}宝藏房：抽卡碎片 +10，够抽一次了。`;
+  } else if (room.node === 'elite') {
+    let buffed = 0;
+    for (const e of state.enemies) if (roomAt(state, e.x, e.y) === room) { e.hp = e.maxHp = Math.round(e.maxHp * 1.5); e.atk += 2; buffed++; }
+    p.shards += 6; text = `👹 精英房：这里的怪更凶（${buffed}只强化），先给碎片+6壮胆。打赢更赚。`;
+  } else if (room.node === 'event') {
+    const roll = state.rng();
+    if (roll < 0.4) { p.luck++; text = '❓ 事件：捡到一枚四叶草，幸运+1。团团假装不是她放的。'; }
+    else if (roll < 0.75) { p.skillPoints += 2; text = '❓ 事件：墙上有前人留下的加点心得，技能点+2。'; }
+    else { const heal = Math.min(8, p.maxHp - p.hp); p.hp += heal; text = `❓ 事件：听见很远的呼噜声，心跳稳了，回血+${heal}。`; }
+  } else if (room.node === 'battle') {
+    text = `⚔️ ${theme.name}：${theme.fragment}。小心，这屋里有怪。`;
+  } else if (room.node === 'stairs') {
+    text = '✨ 下楼口到了。团团在下面等你，别回头。';
+  }
+  if (text) { state.lastNodeEvent = { node: room.node, theme: theme.id, text }; log(state, text); }
+}
+function checkRoomEntry(state) {
+  const room = roomAt(state, state.player.x, state.player.y);
+  if (!room) return;
+  state.currentRoom = room.idx;
+  if (state.visitedRooms.includes(room.idx)) return;
+  state.visitedRooms.push(room.idx);
+  nodeEvent(state, room);
+}
+// Tuantuan reshapes the map: opens a shortcut when you are hurt,
+// bricks up a wall behind you when you are cruising. Connectivity kept.
+function stairsReachable(state) {
+  const seen = new Set([key(state.player.x, state.player.y)]);
+  const q = [[state.player.x, state.player.y]];
+  while (q.length) {
+    const [x, y] = q.shift();
+    if (state.grid[y][x] === T.STAIRS) return true;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (passable(state, nx, ny) && !seen.has(key(nx, ny))) { seen.add(key(nx, ny)); q.push([nx, ny]); }
+    }
+  }
+  return false;
+}
+function tuantuanReshape(state) {
+  if (state.over || state.turn - state.tuantuanWallTurn < 22 || state.turn < 22) return;
+  const p = state.player;
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+  if (p.hp <= p.maxHp * 0.4) {
+    // Hurt: paw a shortcut through the nearest wall (within 3 cells) that
+    // has open floor on its far side.
+    const candidates = [];
+    for (let y = Math.max(1, p.y - 3); y <= Math.min(H - 2, p.y + 3); y++)
+      for (let x = Math.max(1, p.x - 3); x <= Math.min(W - 2, p.x + 3); x++) {
+        if (state.grid[y][x] !== T.WALL) continue;
+        const open = dirs.some(([dx, dy]) => state.grid[y + dy][x + dx] !== T.WALL);
+        const near = dirs.some(([dx, dy]) => passable(state, x + dx, y + dy));
+        if (open && near) candidates.push([Math.abs(x - p.x) + Math.abs(y - p.y), x, y]);
+      }
+    candidates.sort((a, b) => a[0] - b[0]);
+    for (const [, x, y] of candidates) {
+      {
+        const bx = x, by = y;
+        state.grid[y][x] = T.FLOOR; state.tuantuanWallTurn = state.turn;
+        state.lastNodeEvent = { node: 'tuantuan-wall', text: '🐾 团团伸爪子拆了一面墙：「这边，近道。别死给我看。」' };
+        log(state, state.lastNodeEvent.text); computeFOV(state); return;
+      }
+    }
+  } else if (p.hp >= p.maxHp * 0.9) {
+    // Cruising: brick up a floor tile behind the player (never sealing the stairs).
+    const [dx, dy] = state.lastDir, x = p.x - dx * 2, y = p.y - dy * 2;
+    if (x > 0 && y > 0 && x < W - 1 && y < H - 1 && state.grid[y][x] === T.FLOOR &&
+        !enemyAt(state, x, y) && !state.items.some(it => it.x === x && it.y === y)) {
+      state.grid[y][x] = T.WALL;
+      if (!stairsReachable(state)) { state.grid[y][x] = T.FLOOR; return; }
+      state.tuantuanWallTurn = state.turn;
+      state.lastNodeEvent = { node: 'tuantuan-wall', text: '🐾 身后哗啦一声，团团砌了面墙：「走太顺了，给你加加难度。」' };
+      log(state, state.lastNodeEvent.text); computeFOV(state);
+    }
+  }
+}
+
 function afterPlayerAction(state) {
   state.turn++;
   const p = state.player;
@@ -777,6 +936,7 @@ function afterPlayerAction(state) {
   if (p.job && p.job.regen && state.turn % 20 === 0 && p.hp > 0 && p.hp < p.maxHp) { p.hp++; log(state, '躺平回血 +1 HP.'); }
   computeFOV(state);
   enemyTurn(state);
+  if (!state.over) { checkRoomEntry(state); tuantuanReshape(state); }
   computeFOV(state);
 }
 
@@ -840,7 +1000,9 @@ function act(state, action) {
     if (!isNew) { dupBonus = 3; p.shards += dupBonus; }
     p.cards.push(card.id); p.skillPoints += card.points; state.lastCard = card;
     p.pity = (rarity === 'SR' || rarity === 'SSR' || rarity === 'UR') ? 0 : p.pity + 1;
-    state.lastDraw = { card, isNew, dupBonus, before, after,
+    const totalsAfter = totalStats(state);
+    state.lastDraw = { card, isNew, dupBonus, before, after, totalAfter: totalsAfter[card.stat],
+      totalLabel: STAT_TOTAL_LABEL[card.stat], totals: totalsAfter,
       collection: new Set(p.cards).size, pity: p.pity, pityBefore, guaranteed,
       pityLeft: Math.max(0, 10 - p.pity), skillPoints: p.skillPoints, shards: p.shards,
       suggestion: card.points>=5 ? '点数多，先加攻击或幸运' : p.hp < p.maxHp*0.4 ? '血量偏低，建议先加生命' : '先补最弱属性，或攒着等Boss层' };
@@ -849,12 +1011,15 @@ function act(state, action) {
   }
   if (action.type === 'allocate') {
     const stat = action.stat;
-    if (p.skillPoints <= 0) { log(state, 'No skill points. Draw a card first!'); return false; }
-    if (stat === 'luck') { p.skillPoints--; p.luck++; log(state, `Luck +1 (now ${p.luck}). Better cards await.`); return true; }
-    if (!(stat in p.bonus)) return false;
-    p.skillPoints--; p.bonus[stat]++;
-    if (stat === 'hp') { p.maxHp += 6; p.hp = Math.min(p.maxHp, p.hp + 6); }
-    log(state, `${stat.toUpperCase()} +1 (bonus now ${p.bonus[stat]}).`);
+    if (p.skillPoints <= 0) { log(state, '技能点不够啦。抽卡（10碎片）或打怪攒碎片再来加点。'); return false; }
+    if (stat !== 'luck' && !(stat in p.bonus)) return false;
+    const totalBefore = totalStats(state)[stat];
+    p.skillPoints--;
+    if (stat === 'luck') p.luck++;
+    else { p.bonus[stat]++; if (stat === 'hp') { p.maxHp += 6; p.hp = Math.min(p.maxHp, p.hp + 6); } }
+    const totalAfter = totalStats(state)[stat];
+    state.lastAlloc = { stat, label: STAT_TOTAL_LABEL[stat], totalBefore, totalAfter, skillPoints: p.skillPoints };
+    log(state, `✨ 加点成功：${STAT_TOTAL_LABEL[stat]} ${totalBefore} → ${totalAfter}（剩余技能点 ${p.skillPoints}）。`);
     return true;
   }
 
@@ -924,29 +1089,89 @@ player: [
 '.....KSSK.......','...KGGGGGGK..M..','..KGGGGGGGGKM...','..KSGGGGGGK.M...','...KggggggK.....',
 '....KbbbbK......','....Kb..bK......','....Kb..bK......','...KKK..KKK.....','................','................'],
 rat: [
-'................','................','................','................','................',
-'....KK..........','...KwwK....KKK..','..KwwwwKKKKwwK..','..KwEwwwwwwwwK.K','...KwwwwwwwwKK..',
-'....KKKKKKKK....','.....K.K..K.....','................','................','................','................'],
+'................',
+'..KK......KK....',
+'.KFFK....KFFK...',
+'.KwwKKKKKKwwK...',
+'..KwwwwwwwwK....',
+'.KwwEEwwEEwwK...',
+'.KwwEEwwEEwwK.F.',
+'..KwFFwwFFwK.K..',
+'...KwwKKwwK..K..',
+'....KwwwwK...K..',
+'...KKwwwwKK..K..',
+'....K.K..K.K....',
+'...KK....KK.....'],
 goblin: [
-'................','..K..........K..','..KNK.KKKK.KNK..','...KNKNNNNKNK...','....KNNNNNNK....',
-'....KNENE NK....'.replace(' ',''),'.....KNNNNK.....','....KnnnnnnK....','...KNKnnnnKNK...','...K.KnnnnK.K...',
-'.....KnnnnK.....','.....Kn..nK.....','.....Kn..nK.....','....KKK..KKK....','................','................'],
+'.KK..........KK.',
+'KNNK.KKKKKK.KNNK',
+'KNNNKNNNNNNKNNNK',
+'.KKKNNNNNNNNKKK.',
+'...KNEENNEENK...',
+'...KNEENNEENK...',
+'...KFFNNNNFFK...',
+'....KNNKKNNK....',
+'...KKnnnnnnKK...',
+'..KNKnnnnnnKNK..',
+'...KKnnnnnnKK...',
+'....KnK..KnK....',
+'...KKK....KKK...'],
 skeleton: [
-'................','.....KKKK.......','....KWWWWK......','....KWKKEK......'.replace('E','K'),
-'....KWWWWK......','.....KWKW.......','....KWWWWK......','...KWKWWKWK.....','...K.KWWK.K.....',
-'.....KWWK.......','.....KWK........','....KW.KW.......','....KW..KW......','...KKK..KKK.....','................','................'],
+'....KKKKKKKK....',
+'..KKWWWWWWWWKK..',
+'.KWWWWWWWWWWWWK.',
+'.KWKEEKWWKEEKWK.',
+'.KWKEEKWWKEEKWK.',
+'.KWWFFWWWWFFWWK.',
+'..KWWWKTTKWWWK..',
+'...KKWWWWWWKK...',
+'.....KWKWK......',
+'...KKKWWWWKKK...',
+'..KWK.KWWK.KWK..',
+'.....KW..WK.....',
+'....KKK..KKK....'],
 archer: [
-'................','.....KKKK.......','....KppppK......','...KpSSSSpK..O..','...KpSESEpK.O...',
-'....KpSSpK..O...','...KppppppKO....','..KpppppppK.O...','..KSpppppK..O...','...KppppK.......',
-'....KbbbK.......','....Kb.bK.......','....Kb.bK.......','...KKK.KKK......','................','................'],
+'.....KKKKKK.....',
+'...KKppppppKK...',
+'..KppppppppppK..',
+'..KpSSSSSSSSpK.O',
+'..KpSEESSEESpKO.',
+'..KpFFSSSSFFpK.O',
+'...KpSSKKSSpK...',
+'....KKppppKK..O.',
+'..KKppppppppK...',
+'.KpKppppppppKpK.',
+'...KKppppppKK...',
+'....KbK..KbK....',
+'...KKK....KKK...'],
 orc: [
-'................','....KKKKKK......','...KNNNNNNK.....','...KNENE NNK....'.replace(' ',''),
-'...KNNNNNNK.....','....KWNNWK......','..KKnnnnnnKK....','..KNKnnnnKNK....','..K.KnnnnK.K....',
-'....KnnnnK......','....KbbbbK......','....Kb..bK......','....Kb..bK......','...KKK..KKK.....','................','................'],
+'..KK........KK..',
+'.KNNK.KKKK.KNNK.',
+'..KKKNNNNNNKKK..',
+'..KNNNNNNNNNNK..',
+'..KNEENNEENK....',
+'..KNEENNEENK....',
+'..KFFNNNNNNFFK..',
+'..KNNWKKKKWNNK..',
+'...KKnnnnnnKK...',
+'..KKnnnnnnnnKK..',
+'.KNKnnnnnnnnKNK.',
+'...KKnnnnnnKK...',
+'....KnK..KnK....',
+'...KKK....KKK...'],
 wraith: [
-'................','.....KKKK.......','....KPPPPK......','...KPPPPPPK.....','...KPEKKEPK.....',
-'...KPPPPPPK.....','....KPPPPK......','...KPPPPPPK.....','..KPPPPPPPPK....','..KP.PPP.PK.....',
-'..K..PP...K.....','.....P.P........','....P...P.......','................','................','................'],
+'.....KKKKKK.....',
+'...KKPPPPPPKK...',
+'..KPPPPPPPPPPK..',
+'.KPPPPPPPPPPPPK.',
+'.KPPEEPPPPEEPPK.',
+'.KPPEEPPPPEEPPK.',
+'.KPPFFPPPPFFPPK.',
+'.KPPPPPKKPPPPPK.',
+'..KPPPPPPPPPPK..',
+'..KPPKPPPPKPPK..',
+'...KP.KPPK.PK...',
+'....K..KK..K....'],
 boss: [
 '....Y..Y..Y.....','....YY.YY.Y.....','.....KKKKK......','....KXXXXXK.....','...KXXEXEXXK....',
 '...KXXXXXXXK....','....KXKKKXK.....','..KKpppppppKK...','..KXKpppppKXK...','..K.KpppppK.K...',
@@ -971,13 +1196,13 @@ armor: [
 
 
 const EXTRA_SPRITES = {
-'night-snack':['....KKKKKK......','...KOOOOOOK..YY.','..KOKKKKKKOK.Y..','...KSSSSSSK.....','...KSESESK..KK..','...KSSTTSK.KMMK.','....KSSSK.KM....','..KKOOOOOKK.....','..KOKWWWKOK..O..','..KSKOOOOKSK....','...KOOOOOOK.....','....KbbKbbK.....','....KbK.KbK.....','...KKK...KKK....'],
-'slacker':['...KKKKKKK......','..KBBBBBBBK.....','..KBZZZZZBK..NN.','..KSSSSSSK.KNNNK','..KSESESK.KNNNNK','..KSSTTSK..KNNK.','...KSSSK...KK...','..KKBBBBBKK.....','..KBKBBKBK......','..KSKBBBKSK.....','...KBBBBBK......','....KbbKbbK.....','....KbK.KbK.....','...KKK...KKK....'],
-'all-nighter':['..K.K.KKK.K.K...','...KPPPPPPK.....','..KPAAAAAAPK.YY.','..KPSSSSSSPK....','..KPSESESEPK.W..','..KPSTTTTSPKWW..','...KPPPPPPK.....','..KKPPPPPPKK....','..KPKPPPPKPK....','..KSKPPPPKSK....','...KPPPPPPK.....','....KbbKbbK.....','....KbK.KbK.....','...KKK...KKK....'],
-'big-eater':['.....KKKK.......','....KWWWWK......','...KWWWWWWK.....','...KSSSSSSK.....','...KSESESK..KK..','...KSTTTSK.KMMK.','....KSSSK.......','..KKYYYYYYKK....','..KYKQQQQKYK....','..KSKYYYYKSK....','...KYYYYYYK.....','....KbbKbbK.....','....KbK.KbK.....','...KKK...KKK....'],
-'off-banner':['...KKKKKKKK.....','..KXXXXXXXXK.YY.','..KXKKKKKKXK....','...KSSSSSSK..CC.','...KSESESK.CCCC.','...KSTTTSK..CC..','....KSSSK.......','..KKXXXXXXKK....','..KXKXXXXKXK....','..KSKXXXXKSK....','...KXXXXXXK.....','....KbbKbbK.....','....KbK.KbK.....','...KKK...KKK....'],
-'stubborn':['....KKKKKK..GG..','...KMMMMMMK.G...','...KMKMMKMK.....','...KSSSSSSK.....','...KSESESK..KK..','...KSKKKSK.KMMK.','....KSSSK.......','..KKGGGGGGKK....','..KGKGGGGKGK....','..KSKGGGGKSK....','...KGGGGGGK.....','....KbbKbbK.....','....KbK.KbK.....','...KKK...KKK....'],
-'lying-flat':['....KKKKKK......','...KCCCCCCK..QQ.','..KCKKKKKCK.....','...KSSSSSSK.WW..','...KSESESK.KWWK.','...KSTTTSK.KWWK.','....KSSSK...KK..','..KKCCCCCCKK....','..KCKCCCCKCK....','..KSKCCCCKSK....','...KCCCCCCK.....','....KbbKbbK.....','....KbK.KbK.....','...KKK...KKK....'],
+'night-snack':['..........KK....','.........KYYK...','....KKKK.KYK....','..KKOOOOOK......','.KOKKKKKKOK..M..','..KSSSSSSK.KMMK.','..KSEESSEESK....','..KSFFSSFFSK....','...KSSSSSK......','.KKOOOOOOOKK....','KOKWWWWWWKOK....','KSKOOOOOOKSK....','..KKbbKKbbK.....','.KbK....KbKK....','KKK......KKK....'],
+'slacker':['...KKKKKKK..NN..','..KBBBBBBBK.NNN.','..KBZZZZZBKNNNK.','..KSSSSSSK.KNNK.','..KSEESSEESK.K..','..KSFFSSFFSK....','...KSSKKSSK.....','....KKBBBK......','..KKBBBBBBKK....','.KBKBBBBBBKBK...','..KSKBBBBKSK....','...KKBBBBK......','....KbbKbK......','.....KbKbK......','....KKK.KKK.....'],
+'all-nighter':['.K..K.KKK.K..K..','..KKPPPPPPKK....','.KPAAAAAAAAPK...','.KPSSSSSSSSPK...','.KPSEESSEESPK...','.KPAASSSSAAPK...','..KPSSKKSSPK....','...KKPPPPKK.....','..KPKKKKKKPK....','.KSK.KWWK.KSK...','....K.KWWK.K....','...KKPPPPKK.....','....KbbKbbK.....','...KbK...KbK....','..KKK.....KKK...'],
+'big-eater':['....KKKKKK......','..KKWWWWWWKK....','.KWWWWWWWWWWK...','..KKSSSSSSKK....','...KSEESSEESK...','...KSFFSSFFSK...','....KSSKKSSK....','..KKYYYYYYKK....','.KYKQQQQQQKYK...','KSKQQQQQQQQKSK..','..KKYYYYYYKK....','...KbbKKbbK.....','..KbK....KbK....','.KKK......KKK...'],
+'off-banner':['...KKKKKKKK.CC..','..KXXXXXXXXKCCC.','..KXKKKKKKXK.C..','...KSSSSSSK.....','...KSEESSEESK...','...KSFFSSFFSK...','....KSSKKSSK....','.....KKXXK......','..KKKXXXXXKKK...','.KXKXXXXXXXKXK..','KXXKXXXXXXXKXXK.','.KKKXXXXXXXKKK..','....KbbKbbK.....','...KbK...KbK....','..KKK.....KKK...'],
+'stubborn':['.......GG.......','....KKKGGK......','...KMMMMMMK.....','...KMSSSSMK.....','...KSEESSEESK...','...KSFFSSFFSK...','....KSSKKSSK....','..KKKKKKKKKK....','.KGGGGGGGGGGK...','.KGKGGYYGGKGK...','.KGGGGYYGGGGK...','.KGGGGGGGGGGK...','..KKKKKKKKKK....','....KbK.KbK.....','...KKK...KKK....'],
+'lying-flat':['................','....KKKKKK..QQ..','..KKCCCCCCK.QQ..','.KCKKKKKKKCK....','..KSSSSSSSSK....','..KSEESSEESK....','..KSFFSSFFSK....','...KSSKKSSK.....','..KKCCCCCCKK....','.KCKWWWWWWKCK...','KSKWWWWWWWWKSK..','.KKCCCCCCCCKK...','..KbbK..KbbK....','.KKK......KKK...'],
 cerberus:['.KK....KK....KK.','KRRK..KRRK..KRRK','KRERKKRERKKRERK.','KRRRRKRRRRKRRRK.','KRRK.KRRRK.KRRK.','.KKK.KKKKK.KKK..','...KKrrrrrrKK...','..KRRRRRRRRRRK..','..KrKRRRRRRKrK..','...KrrrrrrrrK...','...KrrK..KrrK...','..KKKK....KKKK..'],
 demon:['.KK..........KK.','.KXK.KKKKKK.KXK.','..KKKXXXXXXKKK..','...KSSSSSSSSK...','...KSEESSEESK...','...KSSTTTTSK....','....KSSSSSK.....','..KKXXXXXXXXKK..','..KXKXXXXXXKXK..','..KSKXXXXXXKSK.M','...KXXXXXXXXK.M.','....KbbK.KbbK...','...KKKK...KKKK..'],
 tuantuan:['.KK..........KK.','.KFFK.KKKKK.KFFK','.KFFFFKYYYYKFFFFK','..KFFFFFFFFFFFFK','..KFFEEFFFFEEFFK','..KFFFFKTTKFFFFK','...KFFFFKKFFFFK.','..KKFFFFFFFFFFKK','..KFKFFFFFFFFKFK','...KFFFFFFFFFFK.','....KFFK..KFFK..','...KKKK....KKKK.'],
@@ -1001,6 +1226,8 @@ const DETAIL = {
  guidecat:[[4,5,'#ffffff'],[11,5,'#ffffff'],[3,6,'#ff8fab'],[12,6,'#ff8fab'],[7,1,'#facc15']],
  boss:[[6,4,'#ffffff'],[9,4,'#ffffff'],[7,7,'#facc15']],
  wraith:[[5,4,'#ffffff'],[10,4,'#ffffff']], archer:[[12,3,'#fef3c7']],
+ rat:[[5,5,'#ffffff'],[10,5,'#ffffff']], goblin:[[5,4,'#ffffff'],[10,4,'#ffffff']],
+ skeleton:[[5,3,'#ffffff'],[10,3,'#ffffff']], orc:[[4,4,'#ffffff'],[10,4,'#ffffff']],
  chest:[[7,5,'#ffffff'],[8,5,'#ffffff']],
 };
 const cache = new Map();
@@ -1324,6 +1551,9 @@ function feedback(before) {
   if (/Level up/.test(newLogs)) { floater(p.x, p.y, 'LEVEL UP!', '#b8a6ff'); burst(p.x, p.y, '#b8a6ff', 26); sfx('levelup'); }
   if (/spike trap/.test(newLogs)) sfx('trap');
   if (/打开.*宝箱/.test(newLogs)) { sfx('chest'); burst(p.x,p.y,'#f0c75e',28); floater(p.x,p.y,'🎁 宝箱!','#f0c75e'); }
+  if (/记忆碎片|休息房|小卖部|宝藏房|精英房|事件：/.test(newLogs)) { sfx('chest'); burst(p.x,p.y,'#b8a6ff',24); }
+  if (/团团伸爪子拆|团团砌了面墙/.test(newLogs)) { sfx('meow'); shake = 4; burst(p.x,p.y,'#fda4af',26);
+    guideSay(null, /拆/.test(newLogs) ? '近道开好啦，别死给我看。' : '墙砌好啦，走太顺没意思，绕一下吧。'); }
   if (/闪避翻滚/.test(newLogs)) { sfx('dodge'); afterimages.push({x:before.pos.get('player').x,y:before.pos.get('player').y,life:1}); floater(p.x,p.y,'MISS','#67e8f9'); }
   if (state.floor > before.floor) { sfx('stairs'); if (state.floor % 5 === 0) setTimeout(() => sfx('boss'), 350); }
   if (state.won) sfx('win'); else if (state.over) sfx('die');
@@ -1348,6 +1578,42 @@ function doAct(a) {
   renderHud();
 }
 
+
+let prevTotals = null;
+const STAT_META = [['atk','⚔️ 总攻击'],['def','🛡️ 总防御'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']];
+function statChips() {
+  const totals = totalStats(state);
+  const html = STAT_META.map(([k, label]) => {
+    const v = totals[k], changed = prevTotals && prevTotals[k] !== v;
+    const suffix = (k === 'crit' || k === 'speed') ? '%' : '';
+    return `<span class="chip stat${changed ? ' flash' : ''}" data-stat="${k}">${label} <b>${v}${suffix}</b>${changed ? ` <span class="delta">${prevTotals[k]}→${v}</span>` : ''}</span>`;
+  }).join('');
+  prevTotals = totals;
+  return html;
+}
+function renderRoute() {
+  const el = $('route'); if (!el) return;
+  const cur = state.rooms[state.currentRoom];
+  const nodes = state.rooms.map(r => {
+    const n = NODE_TYPES[r.node];
+    const cls = r.idx === state.currentRoom ? 'cur' : state.visitedRooms.includes(r.idx) ? 'done' : 'todo';
+    return `<span class="node ${cls}" title="${r.theme.name} · ${n.name}">${n.icon}</span>`;
+  }).join('<span class="node-link"></span>');
+  el.innerHTML =
+    `<div class="route-now">${cur ? `${cur.theme.icon} 现在：<b>${cur.theme.name}</b> · ${NODE_TYPES[cur.node].icon}${NODE_TYPES[cur.node].name}` : '走廊里'}</div>` +
+    `<div class="route-line">${nodes}</div>` +
+    `<div class="route-meta">🧩 记忆碎片 <b>${state.memory.length}/${MEMORY_THEMES.length}</b> · 已探索节点 ${state.visitedRooms.length}/${state.rooms.length}<br>` +
+    `<span style="color:#8a8068">选路走：👹精英更凶更赚 · 🛒小卖部 · 🛏️休息回血 · 🎁宝藏 · 🧩记忆房拼故事。团团还会伸爪子改墙。</span></div>`;
+}
+function allocButtonsHTML(totals) {
+  return [['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']]
+    .map(([k, label]) => {
+      const step = k === 'hp' ? 6 : k === 'crit' || k === 'speed' ? 2 : 1;
+      const suffix = (k === 'crit' || k === 'speed') ? '%' : '';
+      return `<button type="button" data-alloc="${k}">${label} +1<br><small>总 ${totals[k]}${suffix} → ${totals[k] + step}${suffix}</small></button>`;
+    }).join('');
+}
+
 function renderHud() {
   const p = state.player, hpPct = Math.max(0, p.hp / p.maxHp * 100), xpPct = p.xp / (p.level * 20) * 100;
   hud.innerHTML =
@@ -1356,7 +1622,7 @@ function renderHud() {
     `<span class="chip">⭐ Lv <b>${p.level}</b><span class="meter xp"><i style="width:${xpPct}%"></i></span></span>` +
     `<span class="chip">🪙 <b>${p.gold}</b></span><span class="chip">🧪 <b>${p.potions}</b></span>` +
     `<span class="chip">⚔️ Kills <b>${p.kills}</b></span><span class="chip">💎 <b>${p.shards}</b></span><span class="chip">🍀 <b>${p.luck}</b></span><span class="chip">✨ <b>${p.skillPoints}</b></span><span class="chip">🎲 Seed <b>${state.seed}</b></span>` +
-    `<span class="chip">⏱️ Turn <b>${state.turn}</b></span>`;
+    `<span class="chip">⏱️ Turn <b>${state.turn}</b></span><br>` + statChips();
   equipEl.innerHTML =
     `🗡️ <b>${p.weapon.name}</b> · ATK +${p.weapon.atk}<br>` +
     `🛡️ <b>${p.armor.name}</b> · DEF +${p.armor.def}<br>` +
@@ -1370,12 +1636,14 @@ function renderHud() {
     (p.pity>=9 ? `<b style="color:#ff8fab">下一抽必出 SR 或以上！</b>` : `还差 <b>${10-p.pity}</b> 抽必出 SR+`) +
     `<br><span style="color:#8a8068">保底保的是稀有度（SR/SSR/UR），不是技能点：没出SR+时每抽保底+1，出SR+立刻清零；技能点照常按卡面给。</span>` +
     `<button type="button" id="drawbtn">🎰 抽卡 Draw (G) · 10💎</button>` +
-    `<div class="alloc">` +
-    [['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 移速/闪避'],['luck','🍀 幸运']]
-      .map(([k, label]) => `<button type="button" data-alloc="${k}" ${p.skillPoints ? '' : 'disabled'}>${label} +1${k === 'luck' ? ' (' + p.luck + ')' : ' (' + p.bonus[k] + ')'}</button>`).join('') +
-    `</div><span style="color:#8a8068">抽到卡得技能点，点上面自由加点。</span>`;
+    `<div class="alloc">` + allocButtonsHTML(totalStats(state)) +
+    `</div><span style="color:#8a8068">抽到卡得技能点，点上面自由加点，数值立刻涨给你看。</span>`;
   $('drawbtn').onclick = drawCard;
-  document.querySelectorAll('[data-alloc]').forEach(b => b.onclick = () => { doAct({ type: 'allocate', stat: b.dataset.alloc }); sfx('pickup'); });
+  document.querySelectorAll('#build [data-alloc]').forEach(b => b.onclick = () => {
+    if (!state.player.skillPoints) { guideSay(null, '技能点是0啦。先抽卡（10碎片）或打怪攒碎片，团团陪你攒。'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+    doAct({ type: 'allocate', stat: b.dataset.alloc }); sfx('allocate');
+    if (state.lastAlloc) floater(state.player.x, state.player.y, `${state.lastAlloc.label} ${state.lastAlloc.totalBefore}→${state.lastAlloc.totalAfter}`, '#7ee08a');
+  });
   $('skills').innerHTML = p.job.skills.map((sk, i) =>
     `<button type="button" data-skill="${i}" class="skillbtn kind-${sk.kind}" ${p.cooldowns[i] ? 'disabled' : ''} title="${sk.desc}"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1}${p.cooldowns[i] ? ' · 冷却' + p.cooldowns[i] : ' · 就绪'}</small></span></button>`).join('');
   document.querySelectorAll('[data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
@@ -1384,7 +1652,7 @@ function renderHud() {
   $('bossbar').hidden = !boss;
   if (boss) { $('bossfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
     $('bossbar').firstChild.textContent = '👑 ' + boss.name + ' '; }
-  drawMinimap(); drawGuideCat();
+  renderRoute(); drawMinimap(); drawGuideCat();
   logEl.innerHTML = state.log.slice(-14).map(m => `<div>${m}</div>`).join('');
   logEl.scrollTop = logEl.scrollHeight;
   if (state.over) {
@@ -1417,6 +1685,8 @@ function draw(now) {
   if (shake > 0) { ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .82; if (shake < .4) shake = 0; }
   ctx.fillStyle = '#050408'; ctx.fillRect(-8, -8, cv.width + 16, cv.height + 16);
   ctx.translate(-camX * TS, -camY * TS);
+  const roomOf = new Map();
+  for (const r of state.rooms) for (let ry = r.y; ry < r.y + r.h; ry++) for (let rx = r.x; rx < r.x + r.w; rx++) roomOf.set(rx + ',' + ry, r);
   for (let y = Math.floor(camY); y < Math.min(H, camY + VIEW_H + 1); y++) for (let x = Math.floor(camX); x < Math.min(W, camX + VIEW_W + 1); x++) {
     const k = x + ',' + y, vis = state.visible.has(k);
     if (!vis && !state.explored.has(k)) continue;
@@ -1428,6 +1698,15 @@ function draw(now) {
         ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px, py + TS * .55, TS, 2);
         if (hash(x, y) % 3 === 0) ctx.fillRect(px + TS * .45, py + TS * .72, 2, TS * .24); }
       ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(px, py, TS, 2);
+      if (vis && belowOpen && hash(x+5,y+11)%4===0) { // vines creeping down the wall face
+        ctx.strokeStyle = 'rgba(74,138,74,.85)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(px + 6 + hash(x,y) % 30, py + TS * .52);
+        ctx.quadraticCurveTo(px + 10 + hash(y,x) % 26, py + TS * .78, px + 5 + hash(x+2,y) % 34, py + TS - 2); ctx.stroke();
+        ctx.fillStyle = '#5da85d';
+        for (let li = 0; li < 4; li++) { const lx = px + 5 + (hash(x+li,y) % 36), ly = py + TS * .58 + li * 5;
+          ctx.beginPath(); ctx.ellipse(lx, ly, 4.5, 2.6, li, 0, 7); ctx.fill(); }
+        if (hash(x+9,y+4)%5===0) { ctx.fillStyle = '#fda4af'; ctx.beginPath(); ctx.arc(px + 8 + hash(x,y+7) % 32, py + TS * .66, 3, 0, 7); ctx.fill(); }
+      }
       if (vis && belowOpen && hash(x+13,y+3)%17===0) { const fl=.7+.3*Math.sin(now/140+x); ctx.fillStyle=`rgba(255,170,60,${.35*fl})`; ctx.beginPath(); ctx.arc(px+TS/2,py+TS*.42,TS*.34,0,7); ctx.fill(); ctx.fillStyle='#ffb347'; ctx.fillRect(px+TS/2-2,py+TS*.30,4,7); ctx.fillStyle='#6a4a12'; ctx.fillRect(px+TS/2-1,py+TS*.42,2,8); }
     } else {
       ctx.fillStyle = vis ? ((x + y) % 2 ? floorA : floorB) : dim;
@@ -1435,6 +1714,48 @@ function draw(now) {
       if (vis && hash(x, y) % 7 === 0) { ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(px + 4 + hash(y, x) % 10, py + 5 + hash(x, y + 9) % 10, 3, 2); }
       if (vis && hash(x+31, y+17) % 23 === 0) { ctx.fillStyle='rgba(190,60,80,.20)'; ctx.fillRect(px+3,py+TS-9,TS-6,5); ctx.fillStyle='rgba(240,199,94,.35)'; ctx.fillRect(px+3,py+TS-9,TS-6,1); }
       if (vis && hash(x+7, y+41) % 29 === 0) { ctx.fillStyle='rgba(0,0,0,.35)'; ctx.fillRect(px+8,py+TS-7,TS-16,2); ctx.fillRect(px+TS/2,py+TS-12,2,6); }
+      const room = roomOf.get(k);
+      if (vis && room) {
+        ctx.fillStyle = room.theme.carpet; ctx.fillRect(px, py, TS, TS);
+        const hh = hash(x + 101, y + 57) % 11;
+        const edge = x === room.x || y === room.y || x === room.x + room.w - 1 || y === room.y + room.h - 1;
+        if (hh === 0 && !edge) { // table with a little dish / book on top
+          ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px + 5, py + TS - 8, TS - 10, 4);
+          ctx.fillStyle = '#8a5a2e'; ctx.fillRect(px + 4, py + 16, TS - 8, 7);
+          ctx.fillStyle = '#a8743c'; ctx.fillRect(px + 4, py + 16, TS - 8, 2);
+          ctx.fillStyle = '#5a3d1e'; ctx.fillRect(px + 7, py + 23, 4, 13); ctx.fillRect(px + TS - 11, py + 23, 4, 13);
+          ctx.fillStyle = room.theme.id === 'snack' ? '#fef3c7' : room.theme.id === 'library' ? '#e06a6a' : '#b8a6ff';
+          ctx.beginPath(); ctx.ellipse(px + TS / 2, py + 14, 8, 3.4, 0, 0, 7); ctx.fill();
+        } else if (hh === 1 && !edge) { // chair
+          ctx.fillStyle = '#6a4a26'; ctx.fillRect(px + 14, py + 8, 5, 20); ctx.fillRect(px + 14, py + 8, 18, 5);
+          ctx.fillStyle = '#8a5a2e'; ctx.fillRect(px + 14, py + 26, 20, 6);
+          ctx.fillStyle = '#5a3d1e'; ctx.fillRect(px + 16, py + 32, 4, 9); ctx.fillRect(px + 28, py + 32, 4, 9);
+        } else if (hh === 2 && y === room.y) { // themed wall dressing along the top edge
+          const id = room.theme.id;
+          if (id === 'classroom') { ctx.fillStyle = '#14532d'; ctx.fillRect(px + 3, py + 2, TS - 6, 15);
+            ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(px + 8, py + 7, 16, 2); ctx.fillRect(px + 8, py + 12, 11, 2); }
+          else if (id === 'store' || id === 'library') { ctx.fillStyle = '#5a3d1e'; ctx.fillRect(px + 3, py + 2, TS - 6, 17);
+            for (let bi = 0; bi < 5; bi++) { ctx.fillStyle = ['#e06a6a','#7ee08a','#8ecae6','#f0c75e','#b8a6ff'][(bi + x) % 5];
+              ctx.fillRect(px + 6 + bi * 8, py + 5, 5, 11); } }
+          else if (id === 'ward') { ctx.strokeStyle = '#7ee08a'; ctx.lineWidth = 2; ctx.beginPath();
+            ctx.moveTo(px + 3, py + 11); ctx.lineTo(px + 15, py + 11); ctx.lineTo(px + 20, py + 3);
+            ctx.lineTo(px + 26, py + 17); ctx.lineTo(px + 31, py + 11); ctx.lineTo(px + TS - 3, py + 11); ctx.stroke(); }
+          else if (id === 'snack') { for (let si = 0; si < 4; si++) { ctx.fillStyle = si % 2 ? '#fef3c7' : '#e11d48';
+            ctx.beginPath(); ctx.moveTo(px + si * 12, py); ctx.lineTo(px + si * 12 + 12, py); ctx.lineTo(px + si * 12 + 6, py + 13); ctx.fill(); } }
+          else if (id === 'rooftop') { ctx.fillStyle = '#fef3c7'; ctx.fillRect(px + 8 + hash(x,y) % 26, py + 4 + hash(y,x) % 9, 3, 3); }
+          else if (id === 'garden') { ctx.fillStyle = '#5da85d'; ctx.beginPath(); ctx.arc(px + TS / 2, py + 13, 10, 0, 7); ctx.fill();
+            ctx.fillStyle = '#fda4af'; ctx.beginPath(); ctx.arc(px + TS / 2 - 4, py + 9, 3.4, 0, 7); ctx.arc(px + TS / 2 + 5, py + 15, 3, 0, 7); ctx.fill(); }
+          else if (id === 'arcade') { ctx.fillStyle = '#241c3d'; ctx.fillRect(px + 9, py + 1, 30, 20);
+            ctx.fillStyle = '#67e8f9'; ctx.fillRect(px + 13, py + 4, 22, 11);
+            ctx.fillStyle = '#ff3b6b'; ctx.beginPath(); ctx.arc(px + 19, py + 18, 2.6, 0, 7); ctx.fill(); }
+        } else if (hh === 3 && !edge) { // potted plant
+          ctx.fillStyle = '#b45309'; ctx.fillRect(px + 17, py + 30, 14, 10);
+          ctx.strokeStyle = '#4a8a4a'; ctx.lineWidth = 2.4;
+          for (const a of [-.7, -.25, .25, .7]) { ctx.beginPath(); ctx.moveTo(px + 24, py + 31);
+            ctx.quadraticCurveTo(px + 24 + a * 16, py + 20, px + 24 + a * 22, py + 11); ctx.stroke(); }
+          ctx.fillStyle = '#5da85d'; ctx.beginPath(); ctx.arc(px + 24, py + 13, 5, 0, 7); ctx.fill();
+        }
+      }
       if (vis && tile === T.STAIRS) {
         const glow = .55 + .35 * Math.sin(now / 380);
         ctx.fillStyle = `rgba(240,199,94,${glow * .28})`; ctx.beginPath();
@@ -1549,6 +1870,7 @@ function drawCard() {
   doAct({ type: 'draw' });
   if (state.player.shards === shardsBefore) {
     guideSay(null, `碎片不够啦，需要10个，你只有${shardsBefore}个。去打怪或开宝箱补，别盯着卡池发呆。`);
+    const db = $('drawbtn'); if (db) { db.classList.remove('shake'); void db.offsetWidth; db.classList.add('shake'); }
     return;
   }
   const d = state.lastDraw, c = d.card;
@@ -1569,16 +1891,23 @@ function drawCard() {
     `· 保底：${d.guaranteed ? '<span class="gain">这一抽是保底触发，必出SR+，已清零重新累计</span>' : d.pity===0 ? '抽到SR+，保底已清零（0/10）' : `没出SR+，保底 ${d.pityBefore} → <b>${d.pity}/10</b>，还差 <b>${d.pityLeft}</b> 抽必出SR+`}<br>` +
     `<span style="color:#8a8068">保底加的是稀有度下限，不额外加技能点；技能点只看卡面 +${c.points}。</span><br>` +
     `· 团团建议：${d.suggestion}` +
-    `<div class="alloc">${[['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']].map(([k,label])=>`<button type="button" data-cardalloc="${k}">${label} +1</button>`).join('')}</div></div>` +
+    `<div id="cardalloc-live">✨ 现在有 <b>${state.player.skillPoints}</b> 技能点，点下面立刻加点（可连点）：</div>` +
+    `<div class="alloc" id="cardalloc">${allocButtonsHTML(totalStats(state)).replaceAll('data-alloc','data-cardalloc')}</div></div>` +
     `<button type="button" class="closebtn" id="cardclose">收下，继续冒险</button>`;
   const modal = $('cardmodal'); modal.hidden = false; modal.scrollTop = 0;
   try { drawCardArt($('cardart'), c); } catch (e) { /* card text still shows */ }
   $('cardclose').onclick = () => { modal.hidden = true; };
-  document.querySelectorAll('[data-cardalloc]').forEach(b => b.onclick = () => {
-    const pts = state.player.skillPoints;
-    doAct({ type:'allocate', stat:b.dataset.cardalloc });
-    if (state.player.skillPoints < pts) { sfx('allocate'); b.textContent += ' ✓'; b.disabled = true; }
+  const bindCardAlloc = () => document.querySelectorAll('[data-cardalloc]').forEach(b => b.onclick = () => {
+    if (!state.player.skillPoints) { guideSay(null, '技能点用完啦。再抽一张卡，或者打怪攒碎片。');
+      b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+    doAct({ type:'allocate', stat:b.dataset.cardalloc }); sfx('allocate');
+    const la = state.lastAlloc;
+    $('cardalloc-live').innerHTML = `✅ <span class="gain">${la.label} ${la.totalBefore} → ${la.totalAfter}</span> · 还剩 <b>${state.player.skillPoints}</b> 技能点` +
+      (state.player.skillPoints ? '，继续点：' : '，用完啦，收下继续冒险吧。');
+    $('cardalloc').innerHTML = allocButtonsHTML(totalStats(state)).replaceAll('data-alloc','data-cardalloc');
+    bindCardAlloc(); renderHud();
   });
+  bindCardAlloc();
   renderHud();
 }
 function attackNearest() {
@@ -1616,7 +1945,7 @@ function saveGame() {
   store.set('deepvault-save', JSON.stringify({ seed: state.seed, floor: state.floor, turn: state.turn,
     player: { hp:p.hp, maxHp:p.maxHp, level:p.level, xp:p.xp, gold:p.gold, potions:p.potions,
       weapon:p.weapon, armor:p.armor, kills:p.kills, shards:p.shards, skillPoints:p.skillPoints,
-      luck:p.luck, pity:p.pity, cards:p.cards, bonus:p.bonus, jobId:p.job.id } }));
+      luck:p.luck, pity:p.pity, cards:p.cards, bonus:p.bonus, jobId:p.job.id }, memory: state.memory }));
 }
 function loadSave() { try { return JSON.parse(store.get('deepvault-save')); } catch { return null; } }
 function resumeSave(save) {
@@ -1625,6 +1954,7 @@ function resumeSave(save) {
   Object.assign(state.player, sp, { job: JOBS.find(j => j.id === sp.jobId) || state.player.job });
   state.rng = mulberry32((save.seed * 31 + save.floor * 7919) >>> 0);
   enterFloor(state, save.floor);
+  state.memory = save.memory || [];
   state.player.hp = Math.min(sp.hp, state.player.maxHp);
   particles = []; floaters = []; pathQueue = []; anim = null; afterimages = []; deathCounted = false;
   confirmed = true; overlay.hidden = true; overlayCard.className = '';

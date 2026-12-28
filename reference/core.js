@@ -114,6 +114,39 @@ for (const j of JOBS) j.skills = JOB_SKILLS[j.id];
 const SKILL_KIND_LABEL = {heal:'治疗',blast:'范围',snipe:'单体',buff:'增益',luck:'幸运',freedraw:'抽卡'};
 for (const j of JOBS) for (const sk of j.skills) { sk.icon = sk.emoji; sk.kindLabel = SKILL_KIND_LABEL[sk.kind] || sk.kind; }
 
+
+// Memory rooms: each floor's rooms are themed fragments of the hero's life
+// before falling asleep; node types turn the map into a route of choices.
+export const MEMORY_THEMES = [
+ {id:'snack', name:'夜宵摊', icon:'🍜', fragment:'深夜的炒粉摊，老板记得你不要香菜', carpet:'rgba(230,161,92,.16)'},
+ {id:'classroom', name:'教室', icon:'🏫', fragment:'最后一排靠窗，粉笔灰在阳光里飘', carpet:'rgba(142,202,230,.14)'},
+ {id:'rooftop', name:'天台', icon:'🌃', fragment:'天台的风很大，你和朋友数过星星', carpet:'rgba(167,139,250,.16)'},
+ {id:'store', name:'便利店', icon:'🏪', fragment:'凌晨的便利店，关东煮的热气糊了玻璃', carpet:'rgba(126,224,138,.14)'},
+ {id:'library', name:'书房', icon:'📚', fragment:'台灯下没看完的那本书，夹着一张车票', carpet:'rgba(240,199,94,.14)'},
+ {id:'garden', name:'小花园', icon:'🌸', fragment:'楼下花园的长椅，猫在上面晒太阳', carpet:'rgba(253,164,175,.16)'},
+ {id:'arcade', name:'游戏厅', icon:'🕹️', fragment:'街机厅的最后一枚币，你让给了旁边的小孩', carpet:'rgba(103,232,249,.14)'},
+ {id:'ward', name:'病房走廊', icon:'🏥', fragment:'走廊尽头的灯，消毒水味，还有呼噜声', carpet:'rgba(203,213,225,.16)'},
+];
+export const NODE_TYPES = {
+ start:{name:'入口',icon:'🐾'}, stairs:{name:'下楼口',icon:'✨'},
+ battle:{name:'战斗房',icon:'⚔️'}, elite:{name:'精英房',icon:'👹'},
+ treasure:{name:'宝藏房',icon:'🎁'}, rest:{name:'休息房',icon:'🛏️'},
+ shop:{name:'小卖部',icon:'🛒'}, event:{name:'事件房',icon:'❓'},
+ memory:{name:'记忆房',icon:'🧩'},
+};
+// One-screen totals so every point spent is visible where it landed.
+export function totalStats(state) {
+  const p = state.player;
+  return {
+    atk: 2 + p.weapon.atk + p.bonus.atk + p.temp.atk + Math.floor(p.level / 2),
+    def: p.armor.def + p.bonus.def + p.temp.def,
+    hp: p.maxHp, crit: 5 + p.bonus.crit * 2,
+    speed: Math.min(50, (p.bonus.speed + p.temp.speed) * 2),
+    luck: p.luck,
+  };
+}
+const STAT_TOTAL_LABEL = {atk:'总攻击',def:'总防御',hp:'生命上限',crit:'暴击率%',speed:'闪避率%',luck:'幸运'};
+
 function genFloor(rng, floor) {
   const grid = Array.from({ length: H }, () => Array(W).fill(T.WALL));
   const rooms = [];
@@ -139,13 +172,23 @@ function genFloor(rng, floor) {
   }
   const start = order[0], far = order[order.length - 1];
   grid[far.cy][far.cx] = T.STAIRS;
+  // Route nodes + memory themes: a shuffled deck so every floor offers
+  // real choices (elite/shop/rest/event/treasure/memory), not just corridors.
+  const deck = ['memory','memory','memory','elite','treasure','treasure','rest','shop','event','event','battle','battle','battle','battle','battle','battle'];
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  const themeBase = Math.floor(rng() * MEMORY_THEMES.length);
+  order.forEach((room, i) => {
+    room.theme = MEMORY_THEMES[(themeBase + i * 3 + floor) % MEMORY_THEMES.length];
+    room.node = room === start ? 'start' : room === far ? 'stairs' : (deck[i % deck.length] || 'battle');
+    room.idx = i;
+  });
   // Traps sprinkled on floors away from spawn.
   let traps = 0, trapTries = 0;
   while (traps < 4 + floor && trapTries++ < 1000) {
     const x = 1 + Math.floor(rng() * (W - 2)), y = 1 + Math.floor(rng() * (H - 2));
     if (grid[y][x] === T.FLOOR && Math.abs(x - start.cx) + Math.abs(y - start.cy) > 6) { grid[y][x] = T.TRAP; traps++; }
   }
-  return { grid, rooms, start: { x: start.cx, y: start.cy }, stairs: { x: far.cx, y: far.cy } };
+  return { grid, rooms: order, start: { x: start.cx, y: start.cy }, stairs: { x: far.cx, y: far.cy } };
 }
 
 function freeCells(state) {
@@ -197,7 +240,7 @@ export function createGame(seed = 12345) {
               weapon: WEAPONS[0], armor: ARMORS[0], kills: 0,
               shards: 12, skillPoints: 0, luck: 0, pity: 0, cards: [], job: null,
               bonus: { atk: 0, def: 0, hp: 0, crit: 0, speed: 0 }, cooldowns: [0,0,0], temp: { atk:0, def:0, speed:0, turns:0 } },
-    enemies: [], items: [], grid: null, explored: new Set(), visible: new Set(), deaths:0, wallHits:0, idleTurns:0, lastDir:[1,0], dodgeCd:0, invuln:0, guideUsed:new Set(), guideLine:'', bossTauntIdx:0,
+    enemies: [], items: [], grid: null, rooms: [], currentRoom: -1, visitedRooms: [], memory: [], lastNodeEvent: null, tuantuanWallTurn: 0, explored: new Set(), visible: new Set(), deaths:0, wallHits:0, idleTurns:0, lastDir:[1,0], dodgeCd:0, invuln:0, guideUsed:new Set(), guideLine:'', bossTauntIdx:0,
   };
   const job = JOBS[Math.floor(rng() * JOBS.length)];
   state.player.job = job; state.player.luck = job.luck;
@@ -213,8 +256,9 @@ export function createGame(seed = 12345) {
 
 function enterFloor(state, floor) {
   state.floor = floor;
-  const { grid, start } = genFloor(state.rng, floor);
-  state.grid = grid; state.enemies = []; state.items = [];
+  const { grid, rooms, start } = genFloor(state.rng, floor);
+  state.grid = grid; state.rooms = rooms; state.enemies = []; state.items = [];
+  state.visitedRooms = [0]; state.currentRoom = 0; state.lastNodeEvent = null;
   state.player.x = start.x; state.player.y = start.y;
   state.explored = new Set();
   populate(state);
@@ -374,6 +418,104 @@ function pickup(state) {
   }
 }
 
+
+function roomAt(state, x, y) {
+  return state.rooms.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) || null;
+}
+// Entering a route node fires its event once per floor.
+function nodeEvent(state, room) {
+  const p = state.player;
+  const node = NODE_TYPES[room.node], theme = room.theme;
+  let text = '';
+  if (room.node === 'memory') {
+    if (!state.memory.includes(theme.id)) state.memory.push(theme.id);
+    const heal = Math.min(6, p.maxHp - p.hp); p.hp += heal;
+    text = `🧩 记忆碎片 ${state.memory.length}/${MEMORY_THEMES.length}：「${theme.fragment}」${heal ? ` 回血 +${heal}` : ''}`;
+  } else if (room.node === 'rest') {
+    const heal = Math.min(12, p.maxHp - p.hp); p.hp += heal;
+    text = `🛏️ ${theme.name}休息房：躺了一会儿，回血 +${heal}。团团在门口放哨。`;
+  } else if (room.node === 'shop') {
+    if (p.gold >= 30) { p.gold -= 30; p.potions++; p.shards += 5; text = '🛒 小卖部：花30金币买了药水+1、抽卡碎片+5。老板是只戴围裙的史莱姆。'; }
+    else text = `🛒 小卖部：药水30金币，你只有${p.gold}。老板说先欠着，团团替你记下了。`;
+  } else if (room.node === 'treasure') {
+    p.shards += 10; text = `🎁 ${theme.name}宝藏房：抽卡碎片 +10，够抽一次了。`;
+  } else if (room.node === 'elite') {
+    let buffed = 0;
+    for (const e of state.enemies) if (roomAt(state, e.x, e.y) === room) { e.hp = e.maxHp = Math.round(e.maxHp * 1.5); e.atk += 2; buffed++; }
+    p.shards += 6; text = `👹 精英房：这里的怪更凶（${buffed}只强化），先给碎片+6壮胆。打赢更赚。`;
+  } else if (room.node === 'event') {
+    const roll = state.rng();
+    if (roll < 0.4) { p.luck++; text = '❓ 事件：捡到一枚四叶草，幸运+1。团团假装不是她放的。'; }
+    else if (roll < 0.75) { p.skillPoints += 2; text = '❓ 事件：墙上有前人留下的加点心得，技能点+2。'; }
+    else { const heal = Math.min(8, p.maxHp - p.hp); p.hp += heal; text = `❓ 事件：听见很远的呼噜声，心跳稳了，回血+${heal}。`; }
+  } else if (room.node === 'battle') {
+    text = `⚔️ ${theme.name}：${theme.fragment}。小心，这屋里有怪。`;
+  } else if (room.node === 'stairs') {
+    text = '✨ 下楼口到了。团团在下面等你，别回头。';
+  }
+  if (text) { state.lastNodeEvent = { node: room.node, theme: theme.id, text }; log(state, text); }
+}
+function checkRoomEntry(state) {
+  const room = roomAt(state, state.player.x, state.player.y);
+  if (!room) return;
+  state.currentRoom = room.idx;
+  if (state.visitedRooms.includes(room.idx)) return;
+  state.visitedRooms.push(room.idx);
+  nodeEvent(state, room);
+}
+// Tuantuan reshapes the map: opens a shortcut when you are hurt,
+// bricks up a wall behind you when you are cruising. Connectivity kept.
+function stairsReachable(state) {
+  const seen = new Set([key(state.player.x, state.player.y)]);
+  const q = [[state.player.x, state.player.y]];
+  while (q.length) {
+    const [x, y] = q.shift();
+    if (state.grid[y][x] === T.STAIRS) return true;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (passable(state, nx, ny) && !seen.has(key(nx, ny))) { seen.add(key(nx, ny)); q.push([nx, ny]); }
+    }
+  }
+  return false;
+}
+function tuantuanReshape(state) {
+  if (state.over || state.turn - state.tuantuanWallTurn < 22 || state.turn < 22) return;
+  const p = state.player;
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+  if (p.hp <= p.maxHp * 0.4) {
+    // Hurt: paw a shortcut through the nearest wall (within 3 cells) that
+    // has open floor on its far side.
+    const candidates = [];
+    for (let y = Math.max(1, p.y - 3); y <= Math.min(H - 2, p.y + 3); y++)
+      for (let x = Math.max(1, p.x - 3); x <= Math.min(W - 2, p.x + 3); x++) {
+        if (state.grid[y][x] !== T.WALL) continue;
+        const open = dirs.some(([dx, dy]) => state.grid[y + dy][x + dx] !== T.WALL);
+        const near = dirs.some(([dx, dy]) => passable(state, x + dx, y + dy));
+        if (open && near) candidates.push([Math.abs(x - p.x) + Math.abs(y - p.y), x, y]);
+      }
+    candidates.sort((a, b) => a[0] - b[0]);
+    for (const [, x, y] of candidates) {
+      {
+        const bx = x, by = y;
+        state.grid[y][x] = T.FLOOR; state.tuantuanWallTurn = state.turn;
+        state.lastNodeEvent = { node: 'tuantuan-wall', text: '🐾 团团伸爪子拆了一面墙：「这边，近道。别死给我看。」' };
+        log(state, state.lastNodeEvent.text); computeFOV(state); return;
+      }
+    }
+  } else if (p.hp >= p.maxHp * 0.9) {
+    // Cruising: brick up a floor tile behind the player (never sealing the stairs).
+    const [dx, dy] = state.lastDir, x = p.x - dx * 2, y = p.y - dy * 2;
+    if (x > 0 && y > 0 && x < W - 1 && y < H - 1 && state.grid[y][x] === T.FLOOR &&
+        !enemyAt(state, x, y) && !state.items.some(it => it.x === x && it.y === y)) {
+      state.grid[y][x] = T.WALL;
+      if (!stairsReachable(state)) { state.grid[y][x] = T.FLOOR; return; }
+      state.tuantuanWallTurn = state.turn;
+      state.lastNodeEvent = { node: 'tuantuan-wall', text: '🐾 身后哗啦一声，团团砌了面墙：「走太顺了，给你加加难度。」' };
+      log(state, state.lastNodeEvent.text); computeFOV(state);
+    }
+  }
+}
+
 function afterPlayerAction(state) {
   state.turn++;
   const p = state.player;
@@ -386,6 +528,7 @@ function afterPlayerAction(state) {
   if (p.job && p.job.regen && state.turn % 20 === 0 && p.hp > 0 && p.hp < p.maxHp) { p.hp++; log(state, '躺平回血 +1 HP.'); }
   computeFOV(state);
   enemyTurn(state);
+  if (!state.over) { checkRoomEntry(state); tuantuanReshape(state); }
   computeFOV(state);
 }
 
@@ -449,7 +592,9 @@ export function act(state, action) {
     if (!isNew) { dupBonus = 3; p.shards += dupBonus; }
     p.cards.push(card.id); p.skillPoints += card.points; state.lastCard = card;
     p.pity = (rarity === 'SR' || rarity === 'SSR' || rarity === 'UR') ? 0 : p.pity + 1;
-    state.lastDraw = { card, isNew, dupBonus, before, after,
+    const totalsAfter = totalStats(state);
+    state.lastDraw = { card, isNew, dupBonus, before, after, totalAfter: totalsAfter[card.stat],
+      totalLabel: STAT_TOTAL_LABEL[card.stat], totals: totalsAfter,
       collection: new Set(p.cards).size, pity: p.pity, pityBefore, guaranteed,
       pityLeft: Math.max(0, 10 - p.pity), skillPoints: p.skillPoints, shards: p.shards,
       suggestion: card.points>=5 ? '点数多，先加攻击或幸运' : p.hp < p.maxHp*0.4 ? '血量偏低，建议先加生命' : '先补最弱属性，或攒着等Boss层' };
@@ -458,12 +603,15 @@ export function act(state, action) {
   }
   if (action.type === 'allocate') {
     const stat = action.stat;
-    if (p.skillPoints <= 0) { log(state, 'No skill points. Draw a card first!'); return false; }
-    if (stat === 'luck') { p.skillPoints--; p.luck++; log(state, `Luck +1 (now ${p.luck}). Better cards await.`); return true; }
-    if (!(stat in p.bonus)) return false;
-    p.skillPoints--; p.bonus[stat]++;
-    if (stat === 'hp') { p.maxHp += 6; p.hp = Math.min(p.maxHp, p.hp + 6); }
-    log(state, `${stat.toUpperCase()} +1 (bonus now ${p.bonus[stat]}).`);
+    if (p.skillPoints <= 0) { log(state, '技能点不够啦。抽卡（10碎片）或打怪攒碎片再来加点。'); return false; }
+    if (stat !== 'luck' && !(stat in p.bonus)) return false;
+    const totalBefore = totalStats(state)[stat];
+    p.skillPoints--;
+    if (stat === 'luck') p.luck++;
+    else { p.bonus[stat]++; if (stat === 'hp') { p.maxHp += 6; p.hp = Math.min(p.maxHp, p.hp + 6); } }
+    const totalAfter = totalStats(state)[stat];
+    state.lastAlloc = { stat, label: STAT_TOTAL_LABEL[stat], totalBefore, totalAfter, skillPoints: p.skillPoints };
+    log(state, `✨ 加点成功：${STAT_TOTAL_LABEL[stat]} ${totalBefore} → ${totalAfter}（剩余技能点 ${p.skillPoints}）。`);
     return true;
   }
 

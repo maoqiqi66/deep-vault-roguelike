@@ -1,4 +1,4 @@
-import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL } from './core.js';
+import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES } from './core.js';
 import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt } from './sprites.js';
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
@@ -82,6 +82,9 @@ function feedback(before) {
   if (/Level up/.test(newLogs)) { floater(p.x, p.y, 'LEVEL UP!', '#b8a6ff'); burst(p.x, p.y, '#b8a6ff', 26); sfx('levelup'); }
   if (/spike trap/.test(newLogs)) sfx('trap');
   if (/打开.*宝箱/.test(newLogs)) { sfx('chest'); burst(p.x,p.y,'#f0c75e',28); floater(p.x,p.y,'🎁 宝箱!','#f0c75e'); }
+  if (/记忆碎片|休息房|小卖部|宝藏房|精英房|事件：/.test(newLogs)) { sfx('chest'); burst(p.x,p.y,'#b8a6ff',24); }
+  if (/团团伸爪子拆|团团砌了面墙/.test(newLogs)) { sfx('meow'); shake = 4; burst(p.x,p.y,'#fda4af',26);
+    guideSay(null, /拆/.test(newLogs) ? '近道开好啦，别死给我看。' : '墙砌好啦，走太顺没意思，绕一下吧。'); }
   if (/闪避翻滚/.test(newLogs)) { sfx('dodge'); afterimages.push({x:before.pos.get('player').x,y:before.pos.get('player').y,life:1}); floater(p.x,p.y,'MISS','#67e8f9'); }
   if (state.floor > before.floor) { sfx('stairs'); if (state.floor % 5 === 0) setTimeout(() => sfx('boss'), 350); }
   if (state.won) sfx('win'); else if (state.over) sfx('die');
@@ -106,6 +109,42 @@ function doAct(a) {
   renderHud();
 }
 
+
+let prevTotals = null;
+const STAT_META = [['atk','⚔️ 总攻击'],['def','🛡️ 总防御'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']];
+function statChips() {
+  const totals = totalStats(state);
+  const html = STAT_META.map(([k, label]) => {
+    const v = totals[k], changed = prevTotals && prevTotals[k] !== v;
+    const suffix = (k === 'crit' || k === 'speed') ? '%' : '';
+    return `<span class="chip stat${changed ? ' flash' : ''}" data-stat="${k}">${label} <b>${v}${suffix}</b>${changed ? ` <span class="delta">${prevTotals[k]}→${v}</span>` : ''}</span>`;
+  }).join('');
+  prevTotals = totals;
+  return html;
+}
+function renderRoute() {
+  const el = $('route'); if (!el) return;
+  const cur = state.rooms[state.currentRoom];
+  const nodes = state.rooms.map(r => {
+    const n = NODE_TYPES[r.node];
+    const cls = r.idx === state.currentRoom ? 'cur' : state.visitedRooms.includes(r.idx) ? 'done' : 'todo';
+    return `<span class="node ${cls}" title="${r.theme.name} · ${n.name}">${n.icon}</span>`;
+  }).join('<span class="node-link"></span>');
+  el.innerHTML =
+    `<div class="route-now">${cur ? `${cur.theme.icon} 现在：<b>${cur.theme.name}</b> · ${NODE_TYPES[cur.node].icon}${NODE_TYPES[cur.node].name}` : '走廊里'}</div>` +
+    `<div class="route-line">${nodes}</div>` +
+    `<div class="route-meta">🧩 记忆碎片 <b>${state.memory.length}/${MEMORY_THEMES.length}</b> · 已探索节点 ${state.visitedRooms.length}/${state.rooms.length}<br>` +
+    `<span style="color:#8a8068">选路走：👹精英更凶更赚 · 🛒小卖部 · 🛏️休息回血 · 🎁宝藏 · 🧩记忆房拼故事。团团还会伸爪子改墙。</span></div>`;
+}
+function allocButtonsHTML(totals) {
+  return [['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']]
+    .map(([k, label]) => {
+      const step = k === 'hp' ? 6 : k === 'crit' || k === 'speed' ? 2 : 1;
+      const suffix = (k === 'crit' || k === 'speed') ? '%' : '';
+      return `<button type="button" data-alloc="${k}">${label} +1<br><small>总 ${totals[k]}${suffix} → ${totals[k] + step}${suffix}</small></button>`;
+    }).join('');
+}
+
 function renderHud() {
   const p = state.player, hpPct = Math.max(0, p.hp / p.maxHp * 100), xpPct = p.xp / (p.level * 20) * 100;
   hud.innerHTML =
@@ -114,7 +153,7 @@ function renderHud() {
     `<span class="chip">⭐ Lv <b>${p.level}</b><span class="meter xp"><i style="width:${xpPct}%"></i></span></span>` +
     `<span class="chip">🪙 <b>${p.gold}</b></span><span class="chip">🧪 <b>${p.potions}</b></span>` +
     `<span class="chip">⚔️ Kills <b>${p.kills}</b></span><span class="chip">💎 <b>${p.shards}</b></span><span class="chip">🍀 <b>${p.luck}</b></span><span class="chip">✨ <b>${p.skillPoints}</b></span><span class="chip">🎲 Seed <b>${state.seed}</b></span>` +
-    `<span class="chip">⏱️ Turn <b>${state.turn}</b></span>`;
+    `<span class="chip">⏱️ Turn <b>${state.turn}</b></span><br>` + statChips();
   equipEl.innerHTML =
     `🗡️ <b>${p.weapon.name}</b> · ATK +${p.weapon.atk}<br>` +
     `🛡️ <b>${p.armor.name}</b> · DEF +${p.armor.def}<br>` +
@@ -128,12 +167,14 @@ function renderHud() {
     (p.pity>=9 ? `<b style="color:#ff8fab">下一抽必出 SR 或以上！</b>` : `还差 <b>${10-p.pity}</b> 抽必出 SR+`) +
     `<br><span style="color:#8a8068">保底保的是稀有度（SR/SSR/UR），不是技能点：没出SR+时每抽保底+1，出SR+立刻清零；技能点照常按卡面给。</span>` +
     `<button type="button" id="drawbtn">🎰 抽卡 Draw (G) · 10💎</button>` +
-    `<div class="alloc">` +
-    [['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 移速/闪避'],['luck','🍀 幸运']]
-      .map(([k, label]) => `<button type="button" data-alloc="${k}" ${p.skillPoints ? '' : 'disabled'}>${label} +1${k === 'luck' ? ' (' + p.luck + ')' : ' (' + p.bonus[k] + ')'}</button>`).join('') +
-    `</div><span style="color:#8a8068">抽到卡得技能点，点上面自由加点。</span>`;
+    `<div class="alloc">` + allocButtonsHTML(totalStats(state)) +
+    `</div><span style="color:#8a8068">抽到卡得技能点，点上面自由加点，数值立刻涨给你看。</span>`;
   $('drawbtn').onclick = drawCard;
-  document.querySelectorAll('[data-alloc]').forEach(b => b.onclick = () => { doAct({ type: 'allocate', stat: b.dataset.alloc }); sfx('pickup'); });
+  document.querySelectorAll('#build [data-alloc]').forEach(b => b.onclick = () => {
+    if (!state.player.skillPoints) { guideSay(null, '技能点是0啦。先抽卡（10碎片）或打怪攒碎片，团团陪你攒。'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+    doAct({ type: 'allocate', stat: b.dataset.alloc }); sfx('allocate');
+    if (state.lastAlloc) floater(state.player.x, state.player.y, `${state.lastAlloc.label} ${state.lastAlloc.totalBefore}→${state.lastAlloc.totalAfter}`, '#7ee08a');
+  });
   $('skills').innerHTML = p.job.skills.map((sk, i) =>
     `<button type="button" data-skill="${i}" class="skillbtn kind-${sk.kind}" ${p.cooldowns[i] ? 'disabled' : ''} title="${sk.desc}"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1}${p.cooldowns[i] ? ' · 冷却' + p.cooldowns[i] : ' · 就绪'}</small></span></button>`).join('');
   document.querySelectorAll('[data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
@@ -142,7 +183,7 @@ function renderHud() {
   $('bossbar').hidden = !boss;
   if (boss) { $('bossfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
     $('bossbar').firstChild.textContent = '👑 ' + boss.name + ' '; }
-  drawMinimap(); drawGuideCat();
+  renderRoute(); drawMinimap(); drawGuideCat();
   logEl.innerHTML = state.log.slice(-14).map(m => `<div>${m}</div>`).join('');
   logEl.scrollTop = logEl.scrollHeight;
   if (state.over) {
@@ -175,6 +216,8 @@ function draw(now) {
   if (shake > 0) { ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .82; if (shake < .4) shake = 0; }
   ctx.fillStyle = '#050408'; ctx.fillRect(-8, -8, cv.width + 16, cv.height + 16);
   ctx.translate(-camX * TS, -camY * TS);
+  const roomOf = new Map();
+  for (const r of state.rooms) for (let ry = r.y; ry < r.y + r.h; ry++) for (let rx = r.x; rx < r.x + r.w; rx++) roomOf.set(rx + ',' + ry, r);
   for (let y = Math.floor(camY); y < Math.min(H, camY + VIEW_H + 1); y++) for (let x = Math.floor(camX); x < Math.min(W, camX + VIEW_W + 1); x++) {
     const k = x + ',' + y, vis = state.visible.has(k);
     if (!vis && !state.explored.has(k)) continue;
@@ -186,6 +229,15 @@ function draw(now) {
         ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px, py + TS * .55, TS, 2);
         if (hash(x, y) % 3 === 0) ctx.fillRect(px + TS * .45, py + TS * .72, 2, TS * .24); }
       ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(px, py, TS, 2);
+      if (vis && belowOpen && hash(x+5,y+11)%4===0) { // vines creeping down the wall face
+        ctx.strokeStyle = 'rgba(74,138,74,.85)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(px + 6 + hash(x,y) % 30, py + TS * .52);
+        ctx.quadraticCurveTo(px + 10 + hash(y,x) % 26, py + TS * .78, px + 5 + hash(x+2,y) % 34, py + TS - 2); ctx.stroke();
+        ctx.fillStyle = '#5da85d';
+        for (let li = 0; li < 4; li++) { const lx = px + 5 + (hash(x+li,y) % 36), ly = py + TS * .58 + li * 5;
+          ctx.beginPath(); ctx.ellipse(lx, ly, 4.5, 2.6, li, 0, 7); ctx.fill(); }
+        if (hash(x+9,y+4)%5===0) { ctx.fillStyle = '#fda4af'; ctx.beginPath(); ctx.arc(px + 8 + hash(x,y+7) % 32, py + TS * .66, 3, 0, 7); ctx.fill(); }
+      }
       if (vis && belowOpen && hash(x+13,y+3)%17===0) { const fl=.7+.3*Math.sin(now/140+x); ctx.fillStyle=`rgba(255,170,60,${.35*fl})`; ctx.beginPath(); ctx.arc(px+TS/2,py+TS*.42,TS*.34,0,7); ctx.fill(); ctx.fillStyle='#ffb347'; ctx.fillRect(px+TS/2-2,py+TS*.30,4,7); ctx.fillStyle='#6a4a12'; ctx.fillRect(px+TS/2-1,py+TS*.42,2,8); }
     } else {
       ctx.fillStyle = vis ? ((x + y) % 2 ? floorA : floorB) : dim;
@@ -193,6 +245,48 @@ function draw(now) {
       if (vis && hash(x, y) % 7 === 0) { ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(px + 4 + hash(y, x) % 10, py + 5 + hash(x, y + 9) % 10, 3, 2); }
       if (vis && hash(x+31, y+17) % 23 === 0) { ctx.fillStyle='rgba(190,60,80,.20)'; ctx.fillRect(px+3,py+TS-9,TS-6,5); ctx.fillStyle='rgba(240,199,94,.35)'; ctx.fillRect(px+3,py+TS-9,TS-6,1); }
       if (vis && hash(x+7, y+41) % 29 === 0) { ctx.fillStyle='rgba(0,0,0,.35)'; ctx.fillRect(px+8,py+TS-7,TS-16,2); ctx.fillRect(px+TS/2,py+TS-12,2,6); }
+      const room = roomOf.get(k);
+      if (vis && room) {
+        ctx.fillStyle = room.theme.carpet; ctx.fillRect(px, py, TS, TS);
+        const hh = hash(x + 101, y + 57) % 11;
+        const edge = x === room.x || y === room.y || x === room.x + room.w - 1 || y === room.y + room.h - 1;
+        if (hh === 0 && !edge) { // table with a little dish / book on top
+          ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px + 5, py + TS - 8, TS - 10, 4);
+          ctx.fillStyle = '#8a5a2e'; ctx.fillRect(px + 4, py + 16, TS - 8, 7);
+          ctx.fillStyle = '#a8743c'; ctx.fillRect(px + 4, py + 16, TS - 8, 2);
+          ctx.fillStyle = '#5a3d1e'; ctx.fillRect(px + 7, py + 23, 4, 13); ctx.fillRect(px + TS - 11, py + 23, 4, 13);
+          ctx.fillStyle = room.theme.id === 'snack' ? '#fef3c7' : room.theme.id === 'library' ? '#e06a6a' : '#b8a6ff';
+          ctx.beginPath(); ctx.ellipse(px + TS / 2, py + 14, 8, 3.4, 0, 0, 7); ctx.fill();
+        } else if (hh === 1 && !edge) { // chair
+          ctx.fillStyle = '#6a4a26'; ctx.fillRect(px + 14, py + 8, 5, 20); ctx.fillRect(px + 14, py + 8, 18, 5);
+          ctx.fillStyle = '#8a5a2e'; ctx.fillRect(px + 14, py + 26, 20, 6);
+          ctx.fillStyle = '#5a3d1e'; ctx.fillRect(px + 16, py + 32, 4, 9); ctx.fillRect(px + 28, py + 32, 4, 9);
+        } else if (hh === 2 && y === room.y) { // themed wall dressing along the top edge
+          const id = room.theme.id;
+          if (id === 'classroom') { ctx.fillStyle = '#14532d'; ctx.fillRect(px + 3, py + 2, TS - 6, 15);
+            ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(px + 8, py + 7, 16, 2); ctx.fillRect(px + 8, py + 12, 11, 2); }
+          else if (id === 'store' || id === 'library') { ctx.fillStyle = '#5a3d1e'; ctx.fillRect(px + 3, py + 2, TS - 6, 17);
+            for (let bi = 0; bi < 5; bi++) { ctx.fillStyle = ['#e06a6a','#7ee08a','#8ecae6','#f0c75e','#b8a6ff'][(bi + x) % 5];
+              ctx.fillRect(px + 6 + bi * 8, py + 5, 5, 11); } }
+          else if (id === 'ward') { ctx.strokeStyle = '#7ee08a'; ctx.lineWidth = 2; ctx.beginPath();
+            ctx.moveTo(px + 3, py + 11); ctx.lineTo(px + 15, py + 11); ctx.lineTo(px + 20, py + 3);
+            ctx.lineTo(px + 26, py + 17); ctx.lineTo(px + 31, py + 11); ctx.lineTo(px + TS - 3, py + 11); ctx.stroke(); }
+          else if (id === 'snack') { for (let si = 0; si < 4; si++) { ctx.fillStyle = si % 2 ? '#fef3c7' : '#e11d48';
+            ctx.beginPath(); ctx.moveTo(px + si * 12, py); ctx.lineTo(px + si * 12 + 12, py); ctx.lineTo(px + si * 12 + 6, py + 13); ctx.fill(); } }
+          else if (id === 'rooftop') { ctx.fillStyle = '#fef3c7'; ctx.fillRect(px + 8 + hash(x,y) % 26, py + 4 + hash(y,x) % 9, 3, 3); }
+          else if (id === 'garden') { ctx.fillStyle = '#5da85d'; ctx.beginPath(); ctx.arc(px + TS / 2, py + 13, 10, 0, 7); ctx.fill();
+            ctx.fillStyle = '#fda4af'; ctx.beginPath(); ctx.arc(px + TS / 2 - 4, py + 9, 3.4, 0, 7); ctx.arc(px + TS / 2 + 5, py + 15, 3, 0, 7); ctx.fill(); }
+          else if (id === 'arcade') { ctx.fillStyle = '#241c3d'; ctx.fillRect(px + 9, py + 1, 30, 20);
+            ctx.fillStyle = '#67e8f9'; ctx.fillRect(px + 13, py + 4, 22, 11);
+            ctx.fillStyle = '#ff3b6b'; ctx.beginPath(); ctx.arc(px + 19, py + 18, 2.6, 0, 7); ctx.fill(); }
+        } else if (hh === 3 && !edge) { // potted plant
+          ctx.fillStyle = '#b45309'; ctx.fillRect(px + 17, py + 30, 14, 10);
+          ctx.strokeStyle = '#4a8a4a'; ctx.lineWidth = 2.4;
+          for (const a of [-.7, -.25, .25, .7]) { ctx.beginPath(); ctx.moveTo(px + 24, py + 31);
+            ctx.quadraticCurveTo(px + 24 + a * 16, py + 20, px + 24 + a * 22, py + 11); ctx.stroke(); }
+          ctx.fillStyle = '#5da85d'; ctx.beginPath(); ctx.arc(px + 24, py + 13, 5, 0, 7); ctx.fill();
+        }
+      }
       if (vis && tile === T.STAIRS) {
         const glow = .55 + .35 * Math.sin(now / 380);
         ctx.fillStyle = `rgba(240,199,94,${glow * .28})`; ctx.beginPath();
@@ -307,6 +401,7 @@ function drawCard() {
   doAct({ type: 'draw' });
   if (state.player.shards === shardsBefore) {
     guideSay(null, `碎片不够啦，需要10个，你只有${shardsBefore}个。去打怪或开宝箱补，别盯着卡池发呆。`);
+    const db = $('drawbtn'); if (db) { db.classList.remove('shake'); void db.offsetWidth; db.classList.add('shake'); }
     return;
   }
   const d = state.lastDraw, c = d.card;
@@ -327,16 +422,23 @@ function drawCard() {
     `· 保底：${d.guaranteed ? '<span class="gain">这一抽是保底触发，必出SR+，已清零重新累计</span>' : d.pity===0 ? '抽到SR+，保底已清零（0/10）' : `没出SR+，保底 ${d.pityBefore} → <b>${d.pity}/10</b>，还差 <b>${d.pityLeft}</b> 抽必出SR+`}<br>` +
     `<span style="color:#8a8068">保底加的是稀有度下限，不额外加技能点；技能点只看卡面 +${c.points}。</span><br>` +
     `· 团团建议：${d.suggestion}` +
-    `<div class="alloc">${[['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']].map(([k,label])=>`<button type="button" data-cardalloc="${k}">${label} +1</button>`).join('')}</div></div>` +
+    `<div id="cardalloc-live">✨ 现在有 <b>${state.player.skillPoints}</b> 技能点，点下面立刻加点（可连点）：</div>` +
+    `<div class="alloc" id="cardalloc">${allocButtonsHTML(totalStats(state)).replaceAll('data-alloc','data-cardalloc')}</div></div>` +
     `<button type="button" class="closebtn" id="cardclose">收下，继续冒险</button>`;
   const modal = $('cardmodal'); modal.hidden = false; modal.scrollTop = 0;
   try { drawCardArt($('cardart'), c); } catch (e) { /* card text still shows */ }
   $('cardclose').onclick = () => { modal.hidden = true; };
-  document.querySelectorAll('[data-cardalloc]').forEach(b => b.onclick = () => {
-    const pts = state.player.skillPoints;
-    doAct({ type:'allocate', stat:b.dataset.cardalloc });
-    if (state.player.skillPoints < pts) { sfx('allocate'); b.textContent += ' ✓'; b.disabled = true; }
+  const bindCardAlloc = () => document.querySelectorAll('[data-cardalloc]').forEach(b => b.onclick = () => {
+    if (!state.player.skillPoints) { guideSay(null, '技能点用完啦。再抽一张卡，或者打怪攒碎片。');
+      b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+    doAct({ type:'allocate', stat:b.dataset.cardalloc }); sfx('allocate');
+    const la = state.lastAlloc;
+    $('cardalloc-live').innerHTML = `✅ <span class="gain">${la.label} ${la.totalBefore} → ${la.totalAfter}</span> · 还剩 <b>${state.player.skillPoints}</b> 技能点` +
+      (state.player.skillPoints ? '，继续点：' : '，用完啦，收下继续冒险吧。');
+    $('cardalloc').innerHTML = allocButtonsHTML(totalStats(state)).replaceAll('data-alloc','data-cardalloc');
+    bindCardAlloc(); renderHud();
   });
+  bindCardAlloc();
   renderHud();
 }
 function attackNearest() {
@@ -374,7 +476,7 @@ function saveGame() {
   store.set('deepvault-save', JSON.stringify({ seed: state.seed, floor: state.floor, turn: state.turn,
     player: { hp:p.hp, maxHp:p.maxHp, level:p.level, xp:p.xp, gold:p.gold, potions:p.potions,
       weapon:p.weapon, armor:p.armor, kills:p.kills, shards:p.shards, skillPoints:p.skillPoints,
-      luck:p.luck, pity:p.pity, cards:p.cards, bonus:p.bonus, jobId:p.job.id } }));
+      luck:p.luck, pity:p.pity, cards:p.cards, bonus:p.bonus, jobId:p.job.id }, memory: state.memory }));
 }
 function loadSave() { try { return JSON.parse(store.get('deepvault-save')); } catch { return null; } }
 function resumeSave(save) {
@@ -383,6 +485,7 @@ function resumeSave(save) {
   Object.assign(state.player, sp, { job: JOBS.find(j => j.id === sp.jobId) || state.player.job });
   state.rng = mulberry32((save.seed * 31 + save.floor * 7919) >>> 0);
   enterFloor(state, save.floor);
+  state.memory = save.memory || [];
   state.player.hp = Math.min(sp.hp, state.player.maxHp);
   particles = []; floaters = []; pathQueue = []; anim = null; afterimages = []; deathCounted = false;
   confirmed = true; overlay.hidden = true; overlayCard.className = '';

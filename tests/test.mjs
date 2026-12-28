@@ -1,5 +1,5 @@
 // Executable acceptance tests for Deep Vault. Run: node tests/test.mjs
-import { createGame, act, computeFOV, hasLOS, openChest, BOSS_TAUNTS, T, W, H, MAX_FLOOR, CARD_POOL, JOBS } from '../reference/core.js';
+import { createGame, act, computeFOV, hasLOS, openChest, BOSS_TAUNTS, T, W, H, MAX_FLOOR, CARD_POOL, JOBS, totalStats, NODE_TYPES, MEMORY_THEMES } from '../reference/core.js';
 import { TUANTUAN_LINES } from '../reference/lines.js';
 import { SKILL_ICON_MOTIFS, skillIconMotif, cardArtMotif } from '../reference/sprites.js';
 
@@ -181,5 +181,38 @@ ok('skills carry icons and kind labels', JOBS.every(j=>j.skills.every(sk=>sk.ico
 ok('all 21 skills have a named pixel icon motif', JOBS.every(j=>j.skills.every(sk=>SKILL_ICON_MOTIFS[sk.name])) && Object.keys(SKILL_ICON_MOTIFS).length===21 && new Set(Object.values(SKILL_ICON_MOTIFS)).size===21);
 ok('every card has pixel art motif', CARD_POOL.every(c=>!!cardArtMotif(c)));
 ok('unknown skill falls back to star icon', skillIconMotif('不存在的技能')==='star');
+
+// 16. Route nodes + memory rooms + Tuantuan reshapes map + visible totals
+const gr = createGame(20261228);
+ok('floor is a route of themed nodes', gr.rooms.length >= 10 && gr.rooms.every(r => NODE_TYPES[r.node] && r.theme && r.theme.fragment));
+ok('route offers real choices (memory/elite/shop/rest/treasure/event)',
+  ['memory','elite','shop','rest','treasure','event'].every(n => gr.rooms.some(r => r.node === n)));
+ok('memory themes are 8 story fragments', MEMORY_THEMES.length === 8 && new Set(MEMORY_THEMES.map(t => t.id)).size === 8);
+const memRoom = gr.rooms.find(r => r.node === 'memory');
+gr.enemies = []; gr.player.x = memRoom.cx; gr.player.y = memRoom.cy; gr.player.hp = 10;
+act(gr, {type:'wait'});
+ok('entering memory room collects fragment and heals', gr.memory.length === 1 && gr.player.hp > 10 && gr.visitedRooms.includes(memRoom.idx));
+const restRoom = gr.rooms.find(r => r.node === 'rest');
+gr.player.x = restRoom.cx; gr.player.y = restRoom.cy; gr.player.hp = 5;
+act(gr, {type:'wait'});
+ok('rest node heals once', gr.player.hp > 5);
+const gt2 = createGame(77); gt2.enemies = []; gt2.turn = 30; gt2.tuantuanWallTurn = 0;
+gt2.player.hp = 3;
+let carved = false;
+for (let i = 0; i < 40 && !carved; i++) { act(gt2, {type:'wait'}); carved = /拆了一面墙/.test(gt2.log.join(' ')); }
+ok('tuantuan opens shortcut when hero is hurt', carved);
+const gt3 = createGame(78); gt3.enemies = []; gt3.turn = 30; gt3.tuantuanWallTurn = 0;
+gt3.player.hp = gt3.player.maxHp; gt3.lastDir = [1, 0];
+let bricked = false;
+for (let i = 0; i < 40 && !bricked; i++) { act(gt3, {type:'wait'}); bricked = /砌了面墙/.test(gt3.log.join(' ')); }
+ok('tuantuan bricks a wall when hero is cruising, stairs still reachable', bricked && reachable(gt3));
+const gtot = createGame(99); gtot.player.skillPoints = 2;
+const atkBefore = totalStats(gtot).atk;
+act(gtot, {type:'allocate',stat:'atk'});
+ok('allocate reports visible total before/after', totalStats(gtot).atk === atkBefore + 1 &&
+   gtot.lastAlloc.totalBefore === atkBefore && gtot.lastAlloc.totalAfter === atkBefore + 1);
+gtot.player.shards = 50; act(gtot, {type:'draw'});
+ok('draw reports resulting total stat', gtot.lastDraw.totalAfter === totalStats(gtot)[gtot.lastCard.stat] && !!gtot.lastDraw.totalLabel);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

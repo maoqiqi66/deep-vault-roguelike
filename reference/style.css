@@ -185,3 +185,20 @@ button:active:after{transform:translateX(130%)}
 
 #attackbtn{display:block;width:min(420px,94vw);margin:12px auto 4px;padding:16px;font-size:20px;font-weight:900;letter-spacing:3px;color:#fff7ed;background:linear-gradient(160deg,#e11d48,#7f1d1d);border:2px solid #f0c75e;border-radius:16px;box-shadow:0 6px 0 #450a0a,0 16px 38px rgba(225,29,72,.35)}
 #attackbtn:active{transform:translateY(3px) scale(.98);box-shadow:0 2px 0 #450a0a}
+
+/* Route nodes + stat flash + shake */
+.chip.stat{border-color:#5a4a8a;background:#1e1832ee}
+.chip.stat.flash{animation:statflash 1.2s ease-out;border-color:#f0c75e}
+.chip .delta{color:#7ee08a;font-weight:800}
+@keyframes statflash{0%{background:#f0c75e;color:#2a1d05;transform:scale(1.14)}100%{transform:scale(1)}}
+.shake{animation:shake .4s ease-in-out}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#build .alloc button small,#cardalloc button small{color:#b8ae94;font-size:11px}
+#route{font-size:13px;line-height:1.7;color:#cfc6a8}
+.route-now b{color:#f0c75e}
+.route-line{display:flex;align-items:center;flex-wrap:wrap;gap:2px;margin:7px 0}
+.node{display:inline-grid;place-items:center;width:27px;height:27px;border-radius:50%;border:2px solid #3a3157;background:#0e0c1a;font-size:13px;opacity:.45}
+.node.done{opacity:.85;border-color:#5a4a8a}
+.node.cur{opacity:1;border-color:#f0c75e;background:#3a2c10;box-shadow:0 0 12px #f0c75e66;transform:scale(1.18)}
+.node-link{width:7px;height:2px;background:#3a3157}
+.route-meta b{color:#f0c75e}
