@@ -251,3 +251,27 @@ body.scrolling button:after{display:none}
  h1{text-shadow:none}
  canvas{box-shadow:none}
 }
+
+/* --- 2055: owner phone still tears (20:27 screenshots) ---
+   Root cause class: position:fixed overlay/card modal stacked over a
+   long page + canvas; her browser compositor tears that stack into
+   horizontal bands and the white guide bubble paints bg without text.
+   Fix by removing the stack entirely: start/job/card are now plain
+   in-flow pages, the whole game UI is display:none while they show,
+   so there is exactly one layer to paint. Guide bubble goes dark. */
+#overlay{position:static;overflow:visible;padding:6px 0;background:none}
+#overlay-card{contain:none;max-height:none;overflow:visible;margin:0 auto}
+#cardmodal{position:static;overflow:visible;padding:6px 0;background:none}
+#cardbox{margin:0 auto}
+body.screen-open header,body.screen-open #hud,body.screen-open #bossbar,
+body.screen-open #layout,body.screen-open #skills,body.screen-open #attackbtn,
+body.screen-open #bar,body.screen-open #pad,body.screen-open .help{display:none!important}
+#guidebubble{background:#241c3d;color:#f3e9c8;border:1px solid #5a4a8a}
+#guidebubble:before{border-right-color:#241c3d}
+canvas#game{transform:none}
+@media(max-width:900px){
+ body{background:#09080d}
+ .panel,.chip,button{background-image:none}
+ #guidecat,.startscreen .startcat,.startscreen .slotcat,.jobconfirm .portrait{background:#1a1626}
+ .skill-icon,.skill-icon-canvas{background:#1a1626}
+}

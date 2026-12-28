@@ -1,6 +1,6 @@
 import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState } from './core.js';
 import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif, jobSpritesReady, onJobSpritesReady } from './sprites.js';
-const BUILD = 'v2026.12.28-2040'; // visible build tag: if this is not on the start screen, it is a cached old page
+const BUILD = 'v2026.12.28-2055'; // visible build tag: if this is not on the start screen, it is a cached old page
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
@@ -52,6 +52,15 @@ addEventListener('scroll', () => { document.body.classList.add('scrolling');
 const $ = id => document.getElementById(id);
 const hud = $('hud'), logEl = $('log'), seedInput = $('seed'), equipEl = $('equip');
 const overlay = $('overlay'), overlayCard = $('overlay-card');
+// Start/job/card screens replace the game page instead of floating over
+// it (fixed overlay + canvas tore into bands on the owner's phone).
+function syncScreenOpen() {
+  const open = modalOpen();
+  document.body.classList.toggle('screen-open', open);
+  if (open) scrollTo(0, 0); else queueDraw();
+}
+new MutationObserver(syncScreenOpen).observe(overlay, { attributes: true, attributeFilter: ['hidden'] });
+new MutationObserver(syncScreenOpen).observe($('cardmodal'), { attributes: true, attributeFilter: ['hidden'] });
 let state, facing = 1, anim = null, particles = [], floaters = [], ash = [], shake = 0, pathQueue = [], projectiles = [], afterimages = [], confirmed = false, guideTimer = 0;
 let hitFx = [], fxRings = [], playerHitAt = 0, lunge = null;
 const ENEMY_CN = { rat:'洞穴老鼠怪', goblin:'哥布林怪', skeleton:'骷髅怪', archer:'暗弓手怪',
@@ -256,7 +265,8 @@ let hudSig = {};
 function sigChanged(key, sig) { if (hudSig[key] === sig) return false; hudSig[key] = sig; return true; }
 function renderHud() {
   const p = state.player, hpPct = Math.max(0, p.hp / p.maxHp * 100), xpPct = p.xp / (p.level * 20) * 100;
-  hud.innerHTML =
+  const hudKey = [state.floor,p.hp,p.maxHp,p.level,p.xp,p.gold,p.potions,p.kills,p.shards,p.luck,p.skillPoints,state.seed,state.turn].join('|');
+  if (sigChanged('hud', hudKey)) hud.innerHTML =
     `<span class="chip">🏰 Floor <b>${state.floor}/${MAX_FLOOR}</b></span>` +
     `<span class="chip hp${p.hp <= p.maxHp * .3 ? ' low' : ''}">❤️ <b>${p.hp}/${p.maxHp}</b><span class="meter"><i style="width:${hpPct}%"></i></span></span>` +
     `<span class="chip">⭐ Lv <b>${p.level}</b><span class="meter xp"><i style="width:${xpPct}%"></i></span></span>` +
@@ -357,7 +367,7 @@ function draw(now) {
         ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px, py + TS * .55, TS, 2);
         if (hash(x, y) % 3 === 0) ctx.fillRect(px + TS * .45, py + TS * .72, 2, TS * .24); }
       ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(px, py, TS, 2);
-      if (vis && belowOpen && hash(x+5,y+11)%4===0) { // vines creeping down the wall face
+      if (RENDER_SCALE >= 1 && vis && belowOpen && hash(x+5,y+11)%4===0) { // vines creeping down the wall face
         ctx.strokeStyle = 'rgba(74,138,74,.85)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(px + 6 + hash(x,y) % 30, py + TS * .52);
         ctx.quadraticCurveTo(px + 10 + hash(y,x) % 26, py + TS * .78, px + 5 + hash(x+2,y) % 34, py + TS - 2); ctx.stroke();
@@ -376,7 +386,7 @@ function draw(now) {
       const room = roomOf.get(k);
       if (vis && room) {
         ctx.fillStyle = room.theme.carpet; ctx.fillRect(px, py, TS, TS);
-        const hh = hash(x + 101, y + 57) % 11;
+        const hh = RENDER_SCALE < 1 ? -1 : hash(x + 101, y + 57) % 11;
         const edge = x === room.x || y === room.y || x === room.x + room.w - 1 || y === room.y + room.h - 1;
         if (hh === 0 && !edge) { // table with a little dish / book on top
           ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px + 5, py + TS - 8, TS - 10, 4);

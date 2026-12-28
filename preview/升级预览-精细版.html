@@ -1,0 +1,842 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deep Vault · 精细升级预览</title>
+<style>
+:root{--bg:#08070e;--panel:#12101e;--panel2:#17142a;--line:#2c2547;--gold:#e8c476;--gold2:#b98a3e;--ink:#ece7da;--dim:#a79fc0;--faint:#6f6791}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+background:radial-gradient(1100px 520px at 50% -120px,#2a2148 0%,transparent 60%),radial-gradient(800px 500px at 90% 30%,#1c1436 0%,transparent 55%),var(--bg);
+background-attachment:fixed}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 18px 70px}
+header{text-align:center;padding:26px 0 8px}
+.crest{font-size:13px;letter-spacing:.55em;color:var(--gold);text-indent:.55em}
+h1{margin:10px 0 4px;font-family:Georgia,"Songti SC",serif;font-size:44px;letter-spacing:.14em;font-weight:700;
+background:linear-gradient(180deg,#fff3d6,#e8c476 55%,#9a712f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.rule{display:flex;align-items:center;gap:14px;max-width:560px;margin:14px auto;color:var(--gold2);font-size:12px}
+.rule:before,.rule:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold2),transparent)}
+.sub{color:var(--dim);font-size:14px;line-height:1.8;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:22px 0 6px}
+nav a{color:var(--dim);text-decoration:none;font-size:13px;border:1px solid var(--line);border-radius:99px;padding:7px 15px;background:#100e1c;transition:.25s}
+nav a:hover{color:var(--gold);border-color:var(--gold2);transform:translateY(-1px)}
+section{margin-top:52px}
+.shead{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:8px}
+.sno{font-family:Georgia,serif;font-style:italic;color:var(--gold);font-size:22px}
+h2{margin:0;font-size:23px;letter-spacing:.06em}
+.sen{color:var(--faint);font-size:11px;letter-spacing:.3em;text-transform:uppercase}
+.lead{color:var(--dim);line-height:1.9;font-size:14.5px;margin:12px 0 18px}
+.lead b{color:var(--gold);font-weight:600}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 18px 44px #0009,inset 0 1px 0 #ffffff14}
+canvas.pix{image-rendering:pixelated;display:block}
+.btn{appearance:none;border:1px solid var(--gold2);background:linear-gradient(180deg,#f3d896,#d9ae57);color:#2a1d05;font-weight:700;
+padding:10px 20px;border-radius:99px;cursor:pointer;font-size:14px;box-shadow:0 6px 18px #d9ae5740,inset 0 1px 0 #fff9;transition:.2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px #d9ae5766}
+.btn:active{transform:translateY(0)}
+.btn.ghost{background:#17142a;color:var(--gold);box-shadow:none}
+.btn.ghost:hover{border-color:var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.chip{font-size:12.5px;color:var(--dim);border:1px solid var(--line);background:#0e0c1a;border-radius:99px;padding:6px 13px}
+.chip b{color:var(--gold)}
+#map{width:100%;height:auto;border-radius:12px;border:1px solid #3a3160}
+.legend{display:flex;flex-wrap:wrap;gap:16px;color:var(--dim);font-size:12.5px;margin-top:14px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid #0008}
+/* ---- cards ---- */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:20px;perspective:1200px}
+.tcard{position:relative;aspect-ratio:5/7.4;cursor:pointer;transform-style:preserve-3d;transition:transform .75s cubic-bezier(.2,.7,.25,1.15)}
+.tcard.flip{transform:rotateY(180deg)}
+.tcard:hover{margin-top:-6px}
+.face{position:absolute;inset:0;border-radius:16px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+display:flex;flex-direction:column;box-shadow:0 16px 34px #000a}
+.face.front{padding:9px}
+.face.back{transform:rotateY(180deg);align-items:center;justify-content:center;gap:10px;
+background:radial-gradient(circle at 50% 38%,#3a2c66,#17122e 70%);border:2px solid #574a8f}
+.face.back .sigil{font-family:Georgia,serif;font-size:44px;color:var(--gold);text-shadow:0 0 22px #e8c47688}
+.face.back small{color:var(--dim);letter-spacing:.4em;font-size:10px}
+.face.back:before{content:"";position:absolute;inset:9px;border:1px solid #e8c47655;border-radius:11px;
+background:repeating-linear-gradient(45deg,transparent 0 9px,#e8c47614 9px 10px)}
+.art{position:relative;border-radius:10px;overflow:hidden;border:1px solid #0009;flex:0 0 46%}
+.art canvas{width:100%;height:100%}
+.gem{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;
+font-size:10.5px;font-weight:800;color:#16102a;border:2px solid #fff8;box-shadow:0 3px 10px #0009;z-index:2}
+.no{position:absolute;top:10px;left:10px;font-size:10px;color:#fffd;letter-spacing:.12em;text-shadow:0 1px 4px #000;z-index:2}
+.cname{margin:11px 2px 0;font-size:18px;font-weight:800;letter-spacing:.04em;display:flex;justify-content:space-between;align-items:baseline}
+.cname small{font-size:10px;color:inherit;opacity:.65;font-weight:500;letter-spacing:.06em}
+.stars{color:#ffd97a;font-size:11px;letter-spacing:.25em;margin:3px 2px 0;text-shadow:0 0 8px #ffd97a66}
+.flavor{margin:7px 2px 0;font-size:12px;line-height:1.65;opacity:.82;flex:1}
+.cfoot{margin:8px 2px 2px;display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.pts{background:#0007;border:1px solid #fff4;border-radius:99px;padding:4px 11px;font-weight:700}
+.shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,#ffffff2e 46%,transparent 60%);
+transform:translateX(-130%);transition:transform .9s}
+.tcard:hover .shine{transform:translateX(130%)}
+.r-N .front{background:linear-gradient(165deg,#4a4a55,#23232c 60%,#31313d);border:2px solid #8b8b99;color:#e8e8ee}
+.r-N .gem{background:#c9c9d4}
+.r-R .front{background:linear-gradient(165deg,#1d4e79,#0d2440 60%,#16406b);border:2px solid #5dade2;color:#dcefff;box-shadow:0 16px 34px #000a,0 0 18px #5dade244}
+.r-R .gem{background:#8fd0ff}
+.r-SR .front{background:linear-gradient(165deg,#5b2a86,#2a1247 60%,#471f6e);border:2px solid #bb8fce;color:#f1e4ff;box-shadow:0 16px 34px #000a,0 0 22px #bb8fce55}
+.r-SR .gem{background:#d9b3f2}
+.r-SSR .front{background:linear-gradient(165deg,#8a5d10,#3d2703 58%,#6e4a0c);border:2px solid #f0c75e;color:#fff3d6;box-shadow:0 16px 34px #000a,0 0 28px #f0c75e66}
+.r-SSR .gem{background:#ffd97a}
+.r-UR .front{background:linear-gradient(165deg,#a02318,#3d0a14 52%,#7a1c10 82%,#b8860b);border:2px solid #ff8a6b;color:#ffe9dd;box-shadow:0 16px 38px #000a,0 0 34px #ff6b4a77}
+.r-UR .gem{background:linear-gradient(135deg,#ffd97a,#ff8a6b)}
+.drawbar{display:flex;align-items:center;gap:16px;margin-top:22px;flex-wrap:wrap}
+#drawres{color:var(--dim);font-size:14px}#drawres b{color:var(--gold)}
+/* ---- jobs ---- */
+.jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(238px,1fr));gap:18px}
+.job{background:linear-gradient(180deg,#1a1630,#100e1e);border:1px solid var(--line);border-radius:18px;overflow:hidden;
+box-shadow:0 14px 32px #0009;transition:.3s}
+.job:hover{transform:translateY(-5px);border-color:#574a8f}
+.stage{position:relative;height:196px;display:grid;place-items:end center;overflow:hidden}
+.stage:before{content:"";position:absolute;inset:0;background:
+radial-gradient(150px 110px at 50% 88%,var(--glow) 0%,transparent 70%),
+repeating-linear-gradient(0deg,transparent 0 15px,#ffffff08 15px 16px),
+repeating-linear-gradient(90deg,transparent 0 15px,#ffffff08 15px 16px)}
+.stage canvas{position:relative;z-index:1}
+.jtag{position:absolute;top:12px;left:12px;z-index:2;font-size:11px;color:#16102a;font-weight:800;border-radius:99px;padding:4px 11px;background:var(--glow)}
+.jbody{padding:15px 17px 17px}
+.jname{font-size:19px;white-space:nowrap;font-weight:800;display:flex;justify-content:space-between;align-items:baseline}
+.jname small{color:var(--faint);font-size:10.5px;letter-spacing:.08em;font-weight:500}
+.jdesc{color:var(--dim);font-size:13px;line-height:1.75;margin:7px 0 13px;min-height:44px}
+.stat{display:grid;grid-template-columns:34px 1fr 22px;align-items:center;gap:9px;font-size:11.5px;color:var(--dim);margin:5px 0}
+.stat .bar{height:7px;border-radius:99px;background:#241e40;overflow:hidden}
+.stat .fill{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--c2),var(--c1));transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.stat b{color:var(--ink);text-align:right;font-size:12px}
+.atk{margin-top:13px;font-size:12.5px;color:var(--gold);background:#e8c47614;border:1px dashed #e8c47655;border-radius:10px;padding:8px 11px;line-height:1.6}
+.skills{margin-top:11px;display:grid;gap:7px}
+.skill{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;background:#0e0c1a;border:1px solid #26204a;border-radius:10px;padding:8px 11px;line-height:1.55}
+.skill .k{flex:0 0 auto;width:19px;height:19px;border-radius:6px;background:#2c2547;color:var(--gold);display:grid;place-items:center;font-size:11px;font-weight:800;margin-top:1px}
+.skill small{color:var(--faint);display:block}
+.skill .cd{margin-left:auto;flex:0 0 auto;color:var(--faint);font-size:11px}
+/* ---- guide / wall ---- */
+.guide{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap}
+.gcat{flex:0 0 auto;text-align:center}
+.gcat .nm{margin-top:4px;font-size:13px;color:var(--gold);font-weight:700}
+.gcat .nm small{display:block;color:var(--faint);font-weight:500;font-size:11px;margin-top:2px}
+.bubble{position:relative;flex:1;min-width:260px;background:linear-gradient(180deg,#fffaf0,#f3e9d2);color:#3a2f1c;border-radius:18px;
+padding:20px 22px;font-size:16px;line-height:1.95;box-shadow:0 16px 36px #000a;min-height:128px}
+.bubble:before{content:"";position:absolute;left:-11px;bottom:38px;border:12px solid transparent;border-right-color:#f3e9d2;border-left:0}
+.bubble .aside{color:#9a7b4f;font-size:13.5px}
+.dots{display:flex;gap:7px;margin:16px 0}
+.dots i{width:9px;height:9px;border-radius:50%;background:#2c2547;transition:.3s}
+.dots i.on{background:var(--gold);box-shadow:0 0 10px #e8c47688;transform:scale(1.25)}
+.wallstage{position:relative;height:300px;border-radius:16px;overflow:hidden;border:1px solid #3a3160;
+background:linear-gradient(180deg,#141126 0 62%,#1e1838 62% 100%)}
+.wallstage canvas{position:absolute;inset:0;width:100%;height:100%}
+.phoneedge{position:absolute;right:0;top:0;bottom:0;width:118px;background:linear-gradient(90deg,transparent,#05040acc 34%);
+border-left:2px dashed #e8c47666;display:flex;align-items:center;justify-content:center}
+.phoneedge span{writing-mode:vertical-rl;color:#e8c476aa;font-size:12px;letter-spacing:.5em}
+.syspop{position:absolute;left:50%;top:26px;transform:translateX(-50%) translateY(-14px);background:#fff;color:#222;border-radius:14px;
+padding:12px 18px;font-size:13.5px;box-shadow:0 14px 34px #000c;opacity:0;transition:.4s;pointer-events:none;max-width:86%;text-align:center;line-height:1.6}
+.syspop.show{opacity:1;transform:translateX(-50%)}
+.syspop b{color:#c0392b}
+.wallbtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+#wallres{margin-top:14px;color:var(--dim);line-height:1.9;font-size:14.5px;min-height:28px}
+#wallres b{color:var(--gold)}
+/* ---- dodge ---- */
+.dstage{position:relative;height:230px;border-radius:16px;overflow:hidden;border:1px solid #3a3160;
+background:linear-gradient(180deg,#151129 0 66%,#211a40 66% 100%)}
+.dstage canvas{position:absolute;inset:0;width:100%;height:100%}
+.sfxrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+footer{margin-top:64px;text-align:center;color:var(--faint);font-size:13px;line-height:2}
+@media(max-width:640px){h1{font-size:32px}.bubble:before{display:none}.guide{justify-content:center}}
+</style></head><body><div class="wrap">
+<header>
+<div class="crest">DEEP VAULT</div>
+<h1>精细升级预览</h1>
+<div class="rule">✦ 预览稿 · 点头再全改 ✦</div>
+<p class="sub">上一版太粗糙，这版重画：地图有砖有光有房间、卡面一张一个样、<br>七个职业各长各的、新手有向导陪着、还能打破第四面墙。</p>
+<nav><a href="#s-map">大地图</a><a href="#s-card">抽卡卡面</a><a href="#s-job">七职业</a><a href="#s-guide">向导</a><a href="#s-wall">第四面墙</a><a href="#s-dodge">闪避音效</a><a href="#s-boss">守关者</a><a href="#s-story">故事线</a></nav>
+</header>
+
+<section id="s-map">
+<div class="shead"><span class="sno">01</span><h2>地图扩展</h2><span class="sen">The Dungeon</span></div>
+<p class="lead">从 48×32 扩到 <b>72×48</b>，一层 18 个房间：宝箱房、祭坛房、陷阱走廊、隐藏小间都安排上。墙有顶面和砖缝，火把照亮一圈，<b>没走到的地方是黑的</b>，走过的地方留一层淡淡的记忆。镜头跟人走，右上角小地图看全局，手机上也不挤。</p>
+<div class="panel">
+<canvas id="map" class="pix" width="936" height="624"></canvas>
+<div class="legend">
+<span><i style="background:#4c4460"></i>墙</span><span><i style="background:#2b2742"></i>地板</span>
+<span><i style="background:#f0c75e"></i>楼梯</span><span><i style="background:#e05a8a"></i>宝箱 / 祭坛</span>
+<span><i style="background:#ff5c4d"></i>陷阱</span><span><i style="background:#7ee08a"></i>你</span>
+<span><i style="background:#e06a6a"></i>敌人</span><span><i style="background:#ffb347"></i>火把光圈</span>
+</div>
+<div class="chips"><span class="chip">尺寸 <b>72 × 48</b></span><span class="chip">房间 <b>18 间</b></span><span class="chip">特殊房 <b>宝箱 · 祭坛 · 陷阱 · 隐藏</b></span><span class="chip">视野 <b>火把光圈 + 记忆层</b></span></div>
+<p style="margin:18px 0 0"><button class="btn" onclick="drawMap()">换一张地图看看</button></p>
+</div>
+</section>
+
+<section id="s-card">
+<div class="shead"><span class="sno">02</span><h2>抽卡卡面</h2><span class="sen">Meme Gacha</span></div>
+<p class="lead">48 张热梗卡，<b>每张卡面单独画</b>：摸鱼是池塘边的鱼，遥遥领先是火箭，锦鲤附体是跃出水面的红鲤。稀有度五档，边框和光效一档比一档张扬。点任意一张翻面，鼠标划过有流光。</p>
+<div class="cards" id="cards"></div>
+<div class="drawbar"><button class="btn" onclick="drawCard()">抽一张试试</button><span id="drawres">开局送 12 碎片，够抽一次。杀怪掉碎片，10 碎片一抽。</span></div>
+</section>
+
+<section id="s-job">
+<div class="shead"><span class="sno">03</span><h2>七个职业</h2><span class="sen">Seven Jobs</span></div>
+<p class="lead">开局随机抽一个，<b>长相、普攻、技能全不一样</b>。夜宵猎手戴头灯端面碗，嘴硬骑士举着盾，躺平勇士抱着枕头穿睡衣。属性条是开局加成，抽卡得的技能点还能自由往上加。</p>
+<div class="jobs" id="jobs"></div>
+</section>
+
+<section id="s-guide">
+<div class="shead"><span class="sno">04</span><h2>新手向导</h2><span class="sen">Your Guide</span></div>
+<p class="lead">刚进地牢不知道干嘛？向导陪着你一步步来，按钮上也标清了是干什么的，不用猜。</p>
+<div class="panel">
+<div class="guide">
+<div class="gcat"><canvas id="guidecat" class="pix" width="168" height="168"></canvas>
+<div class="nm">团团<small>地牢向导 · 入职第一天</small></div></div>
+<div class="bubble" id="bubble"></div>
+</div>
+<div class="dots" id="dots"></div>
+<button class="btn" id="nextbtn" onclick="nextGuide()">下一句</button>
+<button class="btn ghost" onclick="guideTo(0)">从头听</button>
+</div>
+</section>
+
+<section id="s-wall">
+<div class="shead"><span class="sno">05</span><h2>打破第四面墙</h2><span class="sen">Fourth Wall</span></div>
+<p class="lead">这个向导有点不对劲。她知道屏幕外面有人，知道现在几点，还知道你刚才差点关掉游戏。往回走、戳她、半夜打开，反应都不一样。</p>
+<div class="panel">
+<div class="wallstage">
+<canvas id="wallcv" class="pix" width="960" height="300"></canvas>
+<div class="phoneedge"><span>屏幕外面</span></div>
+<div class="syspop" id="syspop"></div>
+</div>
+<div class="wallbtns">
+<button class="btn ghost" onclick="wallAct('back')">往回走出入口</button>
+<button class="btn ghost" onclick="wallAct('poke')">戳向导一下</button>
+<button class="btn ghost" onclick="wallAct('night')">假装现在是半夜三点</button>
+<button class="btn ghost" onclick="wallAct('ur')">假装抽到了 UR</button>
+</div>
+<div id="wallres">团团蹲在入口边，尾巴一甩一甩的，假装没在看你。</div>
+</div>
+</section>
+
+<section id="s-dodge">
+<div class="shead"><span class="sno">06</span><h2>闪避与音效</h2><span class="sen">Dodge &amp; Sound</span></div>
+<p class="lead">双击方向或按闪避键翻滚，带残影和风声，闪开攻击头顶飘 MISS。音效全是现场合成的，不用加载音频文件。点下面听听。</p>
+<div class="panel">
+<div class="dstage"><canvas id="dodgecv" class="pix" width="960" height="230"></canvas></div>
+<div class="sfxrow">
+<button class="btn" onclick="dodge()">闪避翻滚</button>
+<button class="btn ghost" onclick="sfx('hit')">受击</button>
+<button class="btn ghost" onclick="sfx('coin')">拾取金币</button>
+<button class="btn ghost" onclick="sfx('card')">抽卡出货</button>
+<button class="btn ghost" onclick="sfx('level')">升级</button>
+<button class="btn ghost" onclick="sfx('potion')">喝药</button>
+</div>
+</div>
+</section>
+
+<section id="s-boss">
+<div class="shead"><span class="sno">07</span><h2>三位守关者</h2><span class="sen">Bosses</span></div>
+<p class="lead">第 10 层地狱三头犬看门，第 20 层恶魔坐镇。至于第 30 层最终 Boss——<b>就是一路陪你下来的向导团团</b>。她装新手带你走完全程，最后坐在王座上嘲笑你，<b>每次说的话都不一样</b>，死了重来她还记得你死过几次。</p>
+<div class="jobs" id="bosses" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))"></div>
+<div class="drawbar"><button class="btn" onclick="taunt()">听她嘲笑一句</button><span id="tauntres">她还没开口，先把尾巴盘好了。</span></div>
+</section>
+
+<section id="s-story">
+<div class="shead"><span class="sno">08</span><h2>故事线</h2><span class="sen">The Story</span></div>
+<p class="lead">你以为自己是勇者，要下到地牢三十层打败魔王。其实你躺在病床上，意识沉了很久。团团是守在床边的小猫，她把你的意识接进这个游戏里——<b>只要你还在想、还在算、还在生气，你的脑子就还醒着</b>。她装成新手向导陪你，又在终点装成魔王嘲笑你，都是为了让你别停下来。</p>
+<div class="panel" id="storyline"></div>
+</section>
+
+<footer>这是预览稿，只看样子和手感，还没改进正式游戏。<br>哪里不喜欢直接说，改到满意再全改。</footer>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const R=(x,y,w,h,c)=>({x,y,w,h,c});
+function px(ctx,u){return (x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x*u,y*u,w*u,h*u)}}
+function hash(n){let x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x)}
+/* ============ pixel character painter ============ */
+function drawHero(cv,kind,t){
+ const x=cv.getContext('2d'),u=cv.width/24;x.clearRect(0,0,cv.width,cv.height);
+ const P=px(x,u),bob=Math.round(Math.sin(t/420)*0.6),blink=(t%3400)>3220;
+ const skin='#f2c49b',skinD='#d99e6f',ink='#221a33';
+ // shadow
+ x.fillStyle='#00000055';x.beginPath();x.ellipse(12*u,26.4*u,5.2*u,1.1*u,0,0,7);x.fill();
+ const Y=bob;
+ const conf={
+  night:{hair:'#e67e22',hairD:'#b85c14',body:'#c65a1e',bodyD:'#9c4210',legs:'#4a3428',trim:'#ffd166'},
+  slacker:{hair:'#159a8c',hairD:'#0d6e63',body:'#1abc9c',bodyD:'#12836e',legs:'#2c4a5e',trim:'#e8fff8'},
+  owl:{hair:'#6c4ab0',hairD:'#4c2f85',body:'#4c2f85',bodyD:'#37205f',legs:'#2e2450',trim:'#c9b3f2'},
+  eater:{hair:'#3a2a20',hairD:'#241a12',body:'#c0392b',bodyD:'#922b21',legs:'#5e4632',trim:'#ffd166'},
+  banner:{hair:'#2c3e50',hairD:'#1a2733',body:'#243447',bodyD:'#16222f',legs:'#1a2733',trim:'#e8c476'},
+  knight:{hair:'#95a5b8',hairD:'#6e7f94',body:'#8fa3ba',bodyD:'#67788f',legs:'#55657a',trim:'#e74c3c'},
+  lying:{hair:'#7fb3e8',hairD:'#4f83bd',body:'#a8cdf0',bodyD:'#7fb3e8',legs:'#a8cdf0',trim:'#fff'}
+ }[kind];
+ // legs & boots
+ P(9,21+Y,2.4,4,conf.legs);P(12.6,21+Y,2.4,4,conf.legs);
+ P(8.6,25+Y,3.2,1.4,'#33241c');P(12.2,25+Y,3.2,1.4,'#33241c');
+ // cape for knight / blanket for lying
+ if(kind==='knight'){P(6.4,11+Y,1.8,11,'#a93226');P(15.8,11+Y,1.8,11,'#a93226')}
+ if(kind==='lying'){P(6.2,11+Y,1.8,10,'#f5b7d0');P(16,11+Y,1.8,10,'#f5b7d0')}
+ // body
+ const belly=kind==='eater'?1.2:0;
+ P(8-belly,11+Y,8+belly*2,10.4,conf.body);
+ P(8-belly,11+Y,8+belly*2,1.6,conf.bodyD);
+ P(8-belly,18.6+Y,8+belly*2,1.5,'#33241c');P(11.2,18.6+Y,1.6,1.5,'#e8c476');
+ if(kind==='lying'){for(let i=0;i<3;i++)P(8,13.4+i*2.2+Y,8,1,'#ffffffcc')}
+ if(kind==='banner'){P(11.5,11+Y,1,7.6,'#fff');P(11.6,12+Y,.8,3.4,'#c0392b');P(10.4,11+Y,1.1,3,'#16222f');P(12.5,11+Y,1.1,3,'#16222f')}
+ if(kind==='knight'){P(10.8,12.4+Y,2.4,3.4,'#c7d3e2');P(11.7,13+Y,.6,2.2,'#67788f')}
+ if(kind==='slacker'){P(9.6,15.6+Y,4.8,2.6,conf.bodyD)}
+ if(kind==='night'){P(8,11+Y,8,2,'#ffd166');P(14.6,12.6+Y,1.6,4,'#f39c4a')}
+ // arms
+ P(6.2,11.6+Y,2,6.4,conf.bodyD);P(15.8,11.6+Y,2,6.4,conf.bodyD);
+ P(6.4,17.6+Y,1.7,1.7,skin);P(15.9,17.6+Y,1.7,1.7,skin);
+ // head
+ P(8,3.4+Y,8,7.6,skin);P(8,10.2+Y,8,.8,skinD);
+ // ears
+ P(7.4,6.4+Y,.8,2,skin);P(16.2,6.4+Y,.8,2,skin);
+ // hair / headgear
+ if(kind==='night'){P(7.4,2.2+Y,9.2,3.4,conf.hair);P(7.4,4.6+Y,1.6,4.6,conf.hair);P(15,4.6+Y,1.6,4.6,conf.hair);
+   P(10.9,2.9+Y,2.2,2.2,'#fff6c9');P(11.4,3.4+Y,1.2,1.2,'#ffe066');x.fillStyle='#ffe06633';x.beginPath();x.arc(12*u,(4+Y)*u,3.4*u,0,7);x.fill()}
+ if(kind==='slacker'){P(7.6,2.6+Y,8.8,2.6,conf.hair);P(15.6,3.4+Y,3.4,1.2,conf.hairD);P(8,5+Y,8,1.6,'#222');P(8.7,5.3+Y,2.4,1,'#3d5a73');P(12.9,5.3+Y,2.4,1,'#3d5a73')}
+ if(kind==='owl'){P(7.2,2+Y,9.6,4,conf.hair);P(7.2,1+Y,2,2.4,conf.hair);P(14.8,1+Y,2,2.4,conf.hair);
+   P(8.2,5.4+Y,3.2,3.2,'#e9defc');P(12.6,5.4+Y,3.2,3.2,'#e9defc')}
+ if(kind==='eater'){P(7.8,2.8+Y,8.4,2.8,conf.hair);P(7.6,4.4+Y,8.8,1.7,'#e74c3c');P(16.2,4.6+Y,1.6,4.4,'#e74c3c');P(11.4,4.7+Y,1.2,1.2,'#fff')}
+ if(kind==='banner'){P(7.8,2.8+Y,8.4,2.4,conf.hair);P(7.4,4.6+Y,9.2,1.3,'#1e8449');P(13.8,3+Y,3.6,1.8,'#27ae60')}
+ if(kind==='knight'){P(7.4,2+Y,9.2,5.4,conf.hair);P(7.4,6.6+Y,9.2,1.2,conf.hairD);P(11.6,0.4+Y,1,2.2,'#e74c3c');P(10.4,0.8+Y,3.4,1.2,'#e74c3c');
+   P(8.6,4+Y,6.8,1,'#c7d3e2')}
+ if(kind==='lying'){P(7.8,2.8+Y,8.4,2.6,'#5b3a29');P(7.4,1.6+Y,8,2.6,conf.hair);P(14.6,2.4+Y,3.4,1.8,conf.hairD);P(17.4,3.6+Y,1.6,1.6,'#fff')}
+ // eyes
+ const ey=7.2+Y;
+ if(kind!=='slacker'){
+  if(blink){P(9.6,ey+.5,1.7,.45,ink);P(12.7,ey+.5,1.7,.45,ink)}
+  else{P(9.8,ey,1.3,1.7,ink);P(12.9,ey,1.3,1.7,ink);P(10.2,ey+.2,.45,.45,'#fff');P(13.3,ey+.2,.45,.45,'#fff')}
+ }
+ if(kind==='owl'){P(9.2,9+Y,1.8,.5,'#8e6cc9');P(13,9+Y,1.8,.5,'#8e6cc9')}
+ // blush + mouth
+ P(8.7,8.9+Y,1.5,.8,'#f0a58e88');P(13.8,8.9+Y,1.5,.8,'#f0a58e88');
+ if(kind==='knight'){P(10.9,9.4+Y,2.2,.55,'#8a4b3a')}
+ else if(kind==='eater'){P(10.8,9.2+Y,2.4,1,'#8a4b3a');P(11.2,9.2+Y,1.6,.45,'#fff')}
+ else{P(11.2,9.5+Y,1.6,.5,'#b06a4a')}
+ // props in hand
+ const hx=17.2,hy=15.4+Y;
+ if(kind==='night'){P(hx,hy,4.6,2.2,'#fff');P(hx+.4,hy+.4,3.8,1,'#f7c873');P(hx+3.4,hy-2.6,.45,3,'#8a5a2b');P(hx+4.2,hy-2.6,.45,3,'#8a5a2b');
+   x.strokeStyle='#ffffffaa';x.lineWidth=u*.32;x.beginPath();x.moveTo((hx+1.4)*u,(hy-.6)*u);x.quadraticCurveTo((hx+1)*u,(hy-2)*u,(hx+1.7)*u,(hy-3.2)*u);x.stroke()}
+ if(kind==='slacker'){P(hx,hy+1,4.4,2.2,'#7fd4c1');P(hx+4,hy+.2,1.8,3.8,'#4fae9c');P(hx+.9,hy+1.7,.7,.7,ink)}
+ if(kind==='owl'){P(hx+.4,hy,3.2,3.8,'#fff');P(hx+.4,hy,3.2,1,'#8a5a2b');P(hx+3.6,hy+1,1.2,1.8,'#ddd')}
+ if(kind==='eater'){P(hx-.6,hy,5.6,2.6,'#2e5e8c');P(hx-.2,hy-.9,4.8,1.1,'#fff');P(hx+1.4,hy-1.6,1.8,1,'#fff')}
+ if(kind==='banner'){for(let i=0;i<3;i++){x.save();x.translate((hx+1.6)*u,(hy+1.6)*u);x.rotate((i-1)*.42);x.fillStyle=['#fff','#ffe9a8','#ffd3d3'][i];x.fillRect(-1.1*u,-2.4*u,2.2*u,3.4*u);x.fillStyle='#c0392b';x.fillRect(-.35*u,-1.5*u,.7*u,.7*u);x.restore()}}
+ if(kind==='knight'){P(3.6,12.6+Y,4.6,7,'#aebfd4');P(4.2,13.2+Y,3.4,5.6,'#7d92ad');P(5,15+Y,1.8,.6,'#33241c');P(5.4,16.4+Y,1,.5,'#33241c')}
+ if(kind==='lying'){P(hx-1,hy-1.4,5.6,4.4,'#fff');P(hx-.4,hy-.8,4.4,3.2,'#fdeef5');P(hx+1.2,hy+.4,1.2,1,'#f5b7d0')}
+}
+/* ============ jobs ============ */
+const JOBS=[
+{kind:'night',name:'夜宵猎手',en:'MIDNIGHT SNACK HUNTER',glow:'#e67e22',desc:'半夜三点准时饿，戴着头灯闻着味儿找吃的。',atk:'普攻 · 扔面碗：旋转飞出，汤汁溅到旁边的敌人',stats:[['攻击',7],['防御',4],['生命',5],['暴击',6],['闪避',5],['幸运',5]],skills:[['加餐一口','回 12 血，半夜加餐不过分吧','8'],['辣椒面','周围敌人辣得睁不开眼，7 点伤害','6'],['深夜放毒','发美食图馋最近的敌人，20 点伤害','10']]},
+{kind:'slacker',name:'摸鱼高手',en:'SLACKING MASTER',glow:'#1abc9c',desc:'老板站在身后都发现不了，跑得比谁都快。',atk:'普攻 · 甩鱼：鱼尾巴抽人，偶尔把敌人抽懵一回合',stats:[['攻击',5],['防御',5],['生命',5],['暴击',5],['闪避',9],['幸运',7]],skills:[['带薪摸鱼','装忙装出防御，6 回合防御 +3','9'],['键盘声','敲键盘敲出节奏，周围 6 点伤害','6'],['准时下班','到点就跑，6 回合闪避大增','12']]},
+{kind:'owl',name:'熬夜冠军',en:'ALL-NIGHT CHAMPION',glow:'#8e6cc9',desc:'天亮了才想起来睡觉，黑眼圈比眼睛还大。',atk:'普攻 · 扔月亮：小月亮划弧线落下，带星星碎屑',stats:[['攻击',6],['防御',5],['生命',8],['暴击',4],['闪避',4],['幸运',4]],skills:[['咖啡续命','回 14 血，还能再熬一宿','8'],['眼睛一闭','闭眼乱挥，周围 8 点伤害','6'],['通宵达旦','越夜越精神，6 回合攻击 +3','12']]},
+{kind:'eater',name:'干饭大王',en:'RICE KING',glow:'#e74c3c',desc:'干饭不积极，思想有问题。一碗不够再来一碗。',atk:'普攻 · 扣饭碗：大碗扣头上，米饭糊一脸',stats:[['攻击',7],['防御',5],['生命',10],['暴击',3],['闪避',3],['幸运',5]],skills:[['再来一碗','回 18 血，干饭人干饭魂','9'],['碗口砸人','大碗扣头上，最近敌人 16 点伤害','6'],['饭扫光','连盘子都舔干净，周围 10 点伤害','11']]},
+{kind:'banner',name:'歪卡常客',en:'OFF-BANNER REGULAR',glow:'#e8c476',desc:'抽卡必歪，歪着歪着，保底就来了。',atk:'普攻 · 飞卡：卡牌旋转飞出，偶尔飞回来再打一次',stats:[['攻击',6],['防御',4],['生命',5],['暴击',7],['闪避',5],['幸运',2]],skills:[['再抽一发','白嫖一次抽卡，歪了别怪我','14'],['歪打正着','瞄的东边打的西边，15 点伤害','6'],['保底来了','幸运 +2，欧气攒起来了','16']]},
+{kind:'knight',name:'嘴硬骑士',en:'STUBBORN KNIGHT',glow:'#95a5b8',desc:'浑身上下嘴最硬，打不过也要说没使劲。',atk:'普攻 · 盾牌拍脸：盾上那张嘴还会跟着骂一句',stats:[['攻击',5],['防御',10],['生命',8],['暴击',3],['闪避',3],['幸运',4]],skills:[['我没事','嘴上说没事，防御 +4 持续 6 回合','9'],['嘴炮','说得敌人怀疑人生，周围 7 点伤害','6'],['就是不服','回 16 血，不服就再来','12']]},
+{kind:'lying',name:'躺平勇士',en:'LYING-FLAT WARRIOR',glow:'#7fb3e8',desc:'躺着躺着就回血了，急什么，慢慢来。',atk:'普攻 · 扔枕头：枕头飞过去，羽毛飘一地',stats:[['攻击',4],['防御',7],['生命',8],['暴击',4],['闪避',6],['幸运',6]],skills:[['先躺五分钟','回 13 血，躺平也是生产力','8'],['枕头大战','枕头满天飞，周围 7 点伤害','6'],['不想动了','谁也别想让我动，防御 +3 持续 8 回合','12']]}
+];
+const jobCvs=[];
+$('jobs').innerHTML=JOBS.map((j,i)=>`<article class="job" style="--glow:${j.glow}55">
+<div class="stage"><span class="jtag">${j.name}</span><canvas class="pix" width="168" height="182" data-job="${j.kind}"></canvas></div>
+<div class="jbody"><div class="jname">${j.name}<small>${j.en}</small></div><p class="jdesc">${j.desc}</p>
+${j.stats.map(s=>`<div class="stat"><span>${s[0]}</span><span class="bar"><span class="fill" style="--c1:${j.glow};--c2:${j.glow}88;width:${s[1]*10}%"></span></span><b>${s[1]}</b></div>`).join('')}
+<div class="atk">${j.atk}</div>
+<div class="skills">${j.skills.map((s,k)=>`<div class="skill"><span class="k">${k+1}</span><span><b>${s[0]}</b><small>${s[1]}</small></span><span class="cd">冷却 ${s[2]}</span></div>`).join('')}</div>
+</div></article>`).join('');
+document.querySelectorAll('[data-job]').forEach(cv=>jobCvs.push(cv));
+function tickJobs(t){jobCvs.forEach((cv,i)=>drawHero(cv,cv.dataset.job,t+i*370));requestAnimationFrame(tickJobs)}
+requestAnimationFrame(tickJobs);
+/* ============ card art ============ */
+function artScene(cv,kind){
+ const x=cv.getContext('2d'),W=cv.width,H=cv.height,u=W/40,P=px(x,u);
+ const sky=(a,b)=>{const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,a);g.addColorStop(1,b);x.fillStyle=g;x.fillRect(0,0,W,H)};
+ const stars=n=>{for(let i=0;i<n;i++){x.fillStyle=hash(i*3+kind.length)>.5?'#ffffffcc':'#ffffff55';x.fillRect(hash(i*7)*W,hash(i*13)*H*.7,2,2)}};
+ const circ=(cx,cy,r,c)=>{x.fillStyle=c;x.beginPath();x.arc(cx*u,cy*u,r*u,0,7);x.fill()};
+ if(kind==='fish'){sky('#bfe8dd','#5ea88f');circ(33,6,3.4,'#fff3b0');
+  P(0,20,40,10,'#2e7d6b');for(let i=0;i<26;i++)P(hash(i*3)*38,20.6+hash(i*5)*8,2.4,.45,'#ffffff55');
+  P(4,17.6,13,2.6,'#8a5a2b');P(5,20,1.6,4,'#6e4520');P(14,20,1.6,4,'#6e4520');
+  P(9,10,3.4,7.6,'#3a6ea5');circ(10.7,8.4,2.6,'#f2c49b');P(8.2,5.6,5,2,'#e8c476');P(12.4,11,6,.5,'#5e4632');
+  x.strokeStyle='#fff';x.lineWidth=1.4;x.beginPath();x.moveTo(18.4*u,11.2*u);x.lineTo(26*u,19*u);x.stroke();
+  P(24,20.6,6.4,3,'#7fd4c1');P(29.8,19.8,3,4.6,'#4fae9c');circ(26,22,0.55,'#221a33');
+  P(2,24,3,6,'#2e7d4f');P(35,23,3,7,'#2e7d4f');P(33,25,2,5,'#3fa065')}
+ if(kind==='cat'){sky('#ffe9f2','#f7b8d0');
+  circ(20,15,9,'#fff');P(12.4,5,4.6,5.4,'#fff');P(23,5,4.6,5.4,'#fff');P(13.4,6.2,2.6,3.2,'#f5a8c0');P(24,6.2,2.6,3.2,'#f5a8c0');
+  circ(16.4,14.6,1.5,'#221a33');circ(23.6,14.6,1.5,'#221a33');circ(16.9,14,0.5,'#fff');circ(24.1,14,0.5,'#fff');
+  P(19.3,17.6,1.4,.9,'#e86a92');x.strokeStyle='#c98aa5';x.lineWidth=1.6;
+  [[6,16,12,17],[6,19,12,18.4],[34,16,28,17],[34,19,28,18.4]].forEach(l=>{x.beginPath();x.moveTo(l[0]*u,l[1]*u);x.lineTo(l[2]*u,l[3]*u);x.stroke()});
+  circ(13.4,18.6,1.9,'#f5a8c099');circ(26.6,18.6,1.9,'#f5a8c099');
+  P(16.6,23.4,6.8,1.6,'#e86a92');circ(20,25.8,1.7,'#ffd166');P(19.6,25.4,.8,.8,'#b98a3e');
+  [[7,7],[33,9],[30,24],[9,25]].forEach(p=>{P(p[0],p[1],.8,2.6,'#ff8fb5');P(p[0]-.9,p[1]+.9,2.6,.8,'#ff8fb5')})}
+ if(kind==='rocket'){sky('#141b3d','#3a2a6e');stars(46);circ(34,6,2.6,'#f5f0dc');circ(33.2,5.4,2.2,'#141b3d');
+  P(17.4,6,5.2,13,'#eef1f6');P(17.4,6,5.2,2.6,'#dfe5ee');circ(20,12.4,1.9,'#5dade2');circ(20,12.4,1.25,'#bfe3ff');
+  P(19.2,3.2,1.6,3,'#e74c3c');P(14.6,15.4,3,5,'#e74c3c');P(22.4,15.4,3,5,'#e74c3c');P(17.4,17.4,5.2,1.6,'#95a5b8');
+  P(18.4,19,3.2,4.6,'#ffb347');P(19.1,19,1.8,6.4,'#ff8a3d');P(19.6,19,.9,8,'#fff3b0');
+  for(let i=0;i<12;i++)circ(14+hash(i*3)*12,26+hash(i*7)*3.4,1+hash(i)*1.4,'#ffffff44')}
+ if(kind==='koi'){sky('#0d3b4c','#146b7a');
+  for(let i=0;i<20;i++)circ(hash(i*11)*40,hash(i*17)*30,.5,'#ffffff66');
+  x.save();x.translate(20*u,15*u);x.rotate(-.5);
+  x.fillStyle='#f6f1e7';x.beginPath();x.ellipse(0,0,10.5*u,4.6*u,0,0,7);x.fill();
+  x.fillStyle='#e74c3c';x.beginPath();x.ellipse(-3.4*u,-1.2*u,4.6*u,2.6*u,.4,0,7);x.fill();
+  x.beginPath();x.ellipse(3.8*u,1.4*u,3.4*u,2*u,-.3,0,7);x.fill();
+  x.fillStyle='#f39c4a';x.beginPath();x.moveTo(9.6*u,0);x.lineTo(15.5*u,-4.6*u);x.lineTo(14.6*u,0);x.lineTo(15.5*u,4.6*u);x.closePath();x.fill();
+  x.fillStyle='#221a33';x.beginPath();x.arc(-8.2*u,-1.2*u,.75*u,0,7);x.fill();
+  x.strokeStyle='#e8c476';x.lineWidth=2;x.beginPath();x.moveTo(-10.2*u,.6*u);x.quadraticCurveTo(-13*u,2.4*u,-14.6*u,1*u);x.stroke();x.restore();
+  x.strokeStyle='#ffffff88';x.lineWidth=2;[7,10.5,14].forEach(r=>{x.beginPath();x.ellipse(20*u,24.6*u,r*u,r*.26*u,0,0,7);x.stroke()});
+  P(3,4,5,1.6,'#2e9e6b');P(32,5,5.6,1.6,'#2e9e6b');circ(34.6,4.2,1.3,'#f5a8c0')}
+ if(kind==='sofa'){sky('#3a3350','#241e3d');
+  P(4,4,9,11,'#574a8f');P(5,5,7,9,'#8fd0ff');circ(8.5,8,1.8,'#fff3b0');P(5,11.6,7,2.4,'#5ea88f');
+  P(6,16.4,28,7,'#7a5aa0');P(4.4,13.4,6,10,'#8a68b5');P(29.6,13.4,6,10,'#8a68b5');P(10,14.4,9,5,'#8a68b5');P(21,14.4,9,5,'#8a68b5');
+  P(7,23.4,2,2.6,'#33241c');P(31,23.4,2,2.6,'#33241c');
+  circ(20,13.4,3,'#f2c49b');P(17.2,10.6,5.6,2,'#3a2a20');P(16.4,15.8,7.2,3.4,'#e8c476');
+  P(27.4,8,4.4,3,'#fff');x.fillStyle='#574a8f';x.font=`bold ${2.6*u}px sans-serif`;x.fillText('Z',29.4*u,7.4*u);x.font=`bold ${3.6*u}px sans-serif`;x.fillText('Z',32*u,5.6*u)}
+ if(kind==='dance'){sky('#2a1247','#5b2a86');stars(24);
+  for(let i=0;i<8;i++)P(i*5,25.4,5,4.6,i%2?'#3a1c63':'#47267a');
+  circ(20,8,3.2,'#f2c49b');P(17,4.8,6,2.6,'#221a33');P(15.8,6.6,1.8,4,'#221a33');
+  P(17.4,11.2,5.2,7,'#e84393');P(12.6,10,5.4,2,'#f2c49b');P(22,8.4,5.6,2,'#f2c49b');
+  P(17.6,18.2,2.2,6,'#2c3e50');P(20.6,18.2,2.2,4.6,'#2c3e50');P(16.8,24,3.4,1.4,'#fff');P(21.8,22.4,3.4,1.4,'#fff');
+  [[8,9],[31,12],[12,20],[29,21]].forEach(p=>{P(p[0],p[1],.9,3,'#ffd166');P(p[0]-1,p[1]+1,2.9,.9,'#ffd166')});
+  x.strokeStyle='#ff8fb5';x.lineWidth=2.4;x.beginPath();x.arc(20*u,16*u,11*u,.4,2.4);x.stroke()}
+ if(kind==='gear'){sky('#1c2438','#2e3d5c');stars(18);
+  const gear=(cx,cy,r,c,hole)=>{x.fillStyle=c;for(let i=0;i<8;i++){x.save();x.translate(cx*u,cy*u);x.rotate(i*Math.PI/4);x.fillRect(-r*.22*u,-r*1.28*u,r*.44*u,r*.6*u);x.restore()}
+   x.beginPath();x.arc(cx*u,cy*u,r*u,0,7);x.fill();x.fillStyle=hole;x.beginPath();x.arc(cx*u,cy*u,r*.42*u,0,7);x.fill()};
+  gear(16,14,7.6,'#e8c476','#1c2438');gear(27.4,20.6,5,'#95a5b8','#1c2438');gear(29,8.6,3.6,'#c98a4b','#1c2438');
+  circ(16,14,1.6,'#fff3d6')}
+ if(kind==='aura'){sky('#12082e','#3a1160');stars(38);
+  for(let i=5;i>0;i--)circ(20,15,i*2.5,['#7d3cff22','#7d3cff33','#9b59ff44','#bb8fce55','#e9defc77'][5-i]);
+  circ(20,13.4,3.4,'#f2c49b');P(16.8,9.8,6.4,2.6,'#221a33');
+  P(17,16.8,6,8,'#2c2547');P(13.8,17.4,3.4,5,'#2c2547');P(22.8,17.4,3.4,5,'#2c2547');
+  x.strokeStyle='#e9defc';x.lineWidth=2.6;x.beginPath();x.ellipse(20*u,15*u,10.6*u,12.4*u,0,0,7);x.stroke();
+  x.font=`800 ${3*u}px sans-serif`;x.fillStyle='#ffd97a';x.fillText('+1000',24.6*u,8.6*u)}
+ if(kind==='flex'){sky('#3d2b12','#6e4a0c');stars(14);
+  circ(20,7.6,3.4,'#e8b088');P(16.8,4.4,6.4,2.4,'#221a33');P(17.6,7.4,4.8,1.5,'#221a33');
+  P(16.6,11,6.8,9,'#c98a5e');P(16.6,11,6.8,2,'#e8b088');
+  circ(12.6,12.6,3.6,'#e8b088');circ(27.4,12.6,3.6,'#e8b088');P(11,14.6,3,5,'#c98a5e');P(26,14.6,3,5,'#c98a5e');
+  P(17.4,13.4,1.2,5,'#a87347');P(21.4,13.4,1.2,5,'#a87347');P(18.6,15.4,2.8,.8,'#a87347');
+  P(17,20,2.6,7,'#2c3e50');P(20.6,20,2.6,7,'#2c3e50')}
+ if(kind==='portal'){sky('#0e2a2e','#17555c');
+  for(let i=6;i>0;i--){x.fillStyle=['#123f46','#17555c','#1f7280','#2a9db0','#7fd4e8','#e8fbff'][6-i];
+   x.beginPath();x.ellipse(20*u,15*u,i*2.1*u,i*2.45*u,0,0,7);x.fill()}
+  circ(20,12.6,2.8,'#f2c49b');P(17.4,9.6,5.2,2.2,'#5e4632');
+  P(17.6,15.4,4.8,6.4,'#e67e22');P(14.6,16,3.2,4.6,'#e67e22');P(22.2,16,3.2,4.6,'#e67e22');
+  [[7,6],[32,8],[9,24],[31,23]].forEach(p=>{P(p[0],p[1],.8,2.4,'#a8ecff');P(p[0]-.8,p[1]+.8,2.4,.8,'#a8ecff')})}
+}
+const CARDS=[
+{name:'摸鱼',en:'SLACKING OFF',r:'N',art:'fish',no:'001',flavor:'工位上坐着，心已经在池塘边了。',pts:'+1 技能点'},
+{name:'躺平',en:'LYING FLAT',r:'N',art:'sofa',no:'002',flavor:'沙发一躺，烦恼减半。血条慢慢回。',pts:'+1 技能点'},
+{name:'哈基米',en:'HACHIMI',r:'SR',art:'cat',no:'013',flavor:'圆滚滚一团，看一眼心情就好了。',pts:'+3 技能点'},
+{name:'科目三',en:'SUBJECT THREE',r:'SR',art:'dance',no:'014',flavor:'摇起来，敌人跟不上你的节奏。',pts:'+3 技能点'},
+{name:'命运的齿轮',en:'GEARS OF FATE',r:'SSR',art:'gear',no:'025',flavor:'咔哒一声，命运开始转动了。',pts:'+5 技能点'},
+{name:'遥遥领先',en:'FAR AHEAD',r:'SSR',art:'rocket',no:'024',flavor:'别人还在爬楼，你已经起飞了。',pts:'+5 技能点'},
+{name:'Aura +1000',en:'AURA',r:'SSR',art:'aura',no:'041',flavor:'什么都不用做，气场自己涨。',pts:'+5 技能点'},
+{name:'Gigachad',en:'GIGACHAD',r:'SSR',art:'flex',no:'046',flavor:'下颌线比地牢的墙还硬。',pts:'+5 技能点'},
+{name:'Skibidi',en:'SKIBIDI',r:'R',art:'portal',no:'032',flavor:'从奇怪的传送门里探出头来。',pts:'+2 技能点'},
+{name:'锦鲤附体',en:'KOI POSSESSED',r:'UR',art:'koi',no:'048',flavor:'跃过龙门的那一刻，欧气全开。',pts:'+8 技能点'}
+];
+const STARS={N:'★',R:'★★',SR:'★★★',SSR:'★★★★',UR:'★★★★★'};
+$('cards').innerHTML=CARDS.map((c,i)=>`<div class="tcard r-${c.r}" onclick="this.classList.toggle('flip')">
+<div class="face front"><div class="art"><span class="no">No.${c.no} / 48</span><span class="gem">${c.r}</span><canvas class="pix" width="320" height="240" data-art="${c.art}"></canvas><div class="shine"></div></div>
+<div class="cname">${c.name}<small>${c.en}</small></div><div class="stars">${STARS[c.r]}</div>
+<p class="flavor">${c.flavor}</p><div class="cfoot"><span class="pts">${c.pts}</span><span>点卡翻面</span></div></div>
+<div class="face back"><div class="sigil">✦</div><small>DEEP VAULT</small><small>热梗收藏卡</small></div></div>`).join('');
+document.querySelectorAll('[data-art]').forEach(cv=>artScene(cv,cv.dataset.art));
+let lastDraw=-1;
+function drawCard(){let i;do{i=Math.floor(Math.random()*CARDS.length)}while(i===lastDraw);lastDraw=i;const c=CARDS[i];
+ $('drawres').innerHTML=`抽到 <b>${c.r} · ${c.name}</b>，${c.pts}，点上面加点。收集进度 ${1+Math.floor(Math.random()*9)} / 48`;
+ const el=document.querySelectorAll('.tcard')[i];el.scrollIntoView({behavior:'smooth',block:'center'});
+ el.style.transition='transform .2s';el.style.transform='translateY(-14px) scale(1.06)';
+ setTimeout(()=>{el.style.transform=''},650);sfx(c.r==='UR'||c.r==='SSR'?'card':'coin')}
+/* ============ map ============ */
+let mapSeed=20261228,treasures=[];
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function drawMap(){
+ const cv=$('map'),x=cv.getContext('2d'),W=72,H=48,T=13,rand=rng(mapSeed);mapSeed+=7919;
+ const g=Array.from({length:H},()=>Array(W).fill(1)),rooms=[],types=['普通房','宝箱房','祭坛房','陷阱房','书房','泉水房'];
+ let tries=0;
+ while(rooms.length<18&&tries++<900){const w=7+Math.floor(rand()*9),h=5+Math.floor(rand()*7),
+  rx=1+Math.floor(rand()*(W-w-2)),ry=1+Math.floor(rand()*(H-h-2));
+  if(rooms.some(r=>rx<r.x+r.w+2&&rx+w+2>r.x&&ry<r.y+r.h+2&&ry+h+2>r.y))continue;
+  rooms.push({x:rx,y:ry,w,h,cx:rx+(w>>1),cy:ry+(h>>1),type:types[rooms.length%types.length]});
+  for(let j=ry;j<ry+h;j++)for(let i=rx;i<rx+w;i++)g[j][i]=0}
+ const order=[...rooms].sort((a,b)=>a.cx-b.cx);
+ for(let i=1;i<order.length;i++){let{a,b}={a:order[i-1],b:order[i]};let cx=a.cx,cy=a.cy;
+  while(cx!==b.cx){g[cy][cx]=0;cx+=Math.sign(b.cx-cx)}while(cy!==b.cy){g[cy][cx]=0;cy+=Math.sign(b.cy-cy)}g[cy][cx]=0}
+ const hero=order[0],far=order[order.length-1];
+ x.fillStyle='#07060d';x.fillRect(0,0,cv.width,cv.height);
+ const seen=(i,j)=>Math.hypot(i-hero.cx,j-hero.cy)<24;
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+  const near=seen(i,j),mem=true;
+  if(!near&&!mem)continue;
+  const px0=i*T,py0=j*T,dim=near?1:.82;
+  if(g[j][i]===1){
+   const below=j+1<H&&g[j+1][i]===0;
+   x.fillStyle=below?`rgba(92,80,128,${dim})`:`rgba(52,45,78,${dim})`;x.fillRect(px0,py0,T,T);
+   x.fillStyle=`rgba(0,0,0,${.34*dim})`;x.fillRect(px0,py0+T-3,T,3);
+   x.fillStyle=`rgba(255,255,255,${.13*dim})`;x.fillRect(px0,py0,T,2);
+   if(hash(i*31+j*57)>.72){x.fillStyle=`rgba(0,0,0,${.3*dim})`;x.fillRect(px0+2+hash(i+j)*7,py0+5,4,1.6)}
+  }else{
+   const alt=(i+j)%2===0;
+   x.fillStyle=alt?`rgba(72,64,108,${dim})`:`rgba(60,53,92,${dim})`;x.fillRect(px0,py0,T,T);
+   if(hash(i*17+j*41)>.8){x.fillStyle=`rgba(255,255,255,${.07*dim})`;x.fillRect(px0+3+hash(i)*6,py0+3+hash(j)*6,2,2)}
+  }
+ }
+ // rugs + pillars + props
+ treasures=[];
+ rooms.forEach((r,idx)=>{
+  
+  x.fillStyle=['#5e2a3d88','#2a4a5e88','#4a3a6e88'][idx%3];
+  x.fillRect((r.x+1.6)*T,(r.y+1.4)*T,(r.w-3.2)*T,(r.h-2.8)*T);
+  x.strokeStyle='#e8c47655';x.strokeRect((r.x+1.6)*T,(r.y+1.4)*T,(r.w-3.2)*T,(r.h-2.8)*T);
+  [[r.x+1,r.y+1],[r.x+r.w-2,r.y+1],[r.x+1,r.y+r.h-2],[r.x+r.w-2,r.y+r.h-2]].forEach(p=>{
+   x.fillStyle='#6e6196';x.fillRect(p[0]*T+2,p[1]*T+2,T-4,T-4);x.fillStyle='#8d7fb8';x.fillRect(p[0]*T+2,p[1]*T+2,T-4,3)});
+  const cx=r.cx*T,cy=r.cy*T;
+  if(r.type==='宝箱房'){treasures.push({x:cx,y:cy,open:false});
+   x.fillStyle='#8a5a2b';x.fillRect(cx-13,cy-8,26,17);x.fillStyle='#a8733a';x.fillRect(cx-13,cy-13,26,8);
+   x.fillStyle='#e8c476';x.fillRect(cx-3,cy-6,6,8);x.fillStyle='#fff3b0';x.fillRect(cx-1.5,cy-4,3,3);
+   x.fillStyle='#ffd97a';x.font='bold 11px sans-serif';x.textAlign='center';x.fillText('宝藏点 · 点我开',cx,cy-20)}
+  if(r.type==='祭坛房'){x.fillStyle='#574a8f';x.fillRect(cx-16,cy+2,32,10);x.fillStyle='#7a68b5';x.fillRect(cx-11,cy-6,22,9);
+   x.fillStyle='#ff9ecb';x.beginPath();x.arc(cx,cy-13,6,0,7);x.fill();x.fillStyle='#fff';x.beginPath();x.arc(cx-2,cy-15,2,0,7);x.fill()}
+  if(r.type==='陷阱房'){for(let k=0;k<7;k++){const tx=(r.x+2+hash(idx*9+k)*(r.w-4))*T,ty=(r.y+2+hash(idx*5+k)*(r.h-4))*T;
+   x.fillStyle='#c8ccd8';x.beginPath();x.moveTo(tx,ty);x.lineTo(tx+5,ty-11);x.lineTo(tx+10,ty);x.closePath();x.fill()}}
+  if(r.type==='泉水房'){x.fillStyle='#2a9db0';x.beginPath();x.ellipse(cx,cy,26,15,0,0,7);x.fill();
+   x.fillStyle='#a8ecff';x.beginPath();x.ellipse(cx-7,cy-4,11,5,0,0,7);x.fill()}
+  x.fillStyle='#cfc6ea';x.font='11px sans-serif';x.textAlign='center';x.fillText(r.type,cx,(r.y+r.h-.4)*T);
+ });
+ // torches + glow
+ const torches=[];
+ for(let j=1;j<H-1;j++)for(let i=1;i<W-1;i++)
+  if(g[j][i]===1&&g[j+1][i]===0&&hash(i*13+j*29)>.93 )torches.push([i,j]);
+ torches.forEach(([i,j])=>{const cx=i*T+6.5,cy=j*T+8;
+  const gr=x.createRadialGradient(cx,cy,2,cx,cy,52);gr.addColorStop(0,'rgba(255,180,80,.34)');gr.addColorStop(1,'rgba(255,180,80,0)');
+  x.fillStyle=gr;x.beginPath();x.arc(cx,cy,52,0,7);x.fill();
+  x.fillStyle='#5e4632';x.fillRect(cx-1.5,cy,3,7);x.fillStyle='#ffb347';x.beginPath();x.ellipse(cx,cy-4,4,6.5,0,0,7);x.fill();
+  x.fillStyle='#fff3b0';x.beginPath();x.ellipse(cx,cy-3,2,3.6,0,0,7);x.fill()});
+ // stairs, enemies, hero
+ const sx=far.cx*T,sy=far.cy*T;
+ x.fillStyle='#f0c75e';for(let k=0;k<4;k++)x.fillRect(sx-14+k*4,sy+8-k*5,28-k*8,4);
+ x.fillStyle='#fff3d6';x.font='bold 12px sans-serif';x.textAlign='center';x.fillText('下楼',sx,sy-16);
+ order.slice(2,9).forEach((r,i)=>{const ex=r.cx*T+16,ey=r.cy*T-8;
+  x.fillStyle='#0008';x.beginPath();x.ellipse(ex,ey+11,10,3.4,0,0,7);x.fill();
+  x.fillStyle=['#7a9e4f','#b8bcc9','#c96a4a','#8e6cc9'][i%4];x.fillRect(ex-8,ey-9,16,19);
+  x.fillStyle='#fff';x.fillRect(ex-5,ey-5,4,4);x.fillRect(ex+2,ey-5,4,4);
+  x.fillStyle='#221a33';x.fillRect(ex-4,ey-4,2,2);x.fillRect(ex+3,ey-4,2,2);x.fillRect(ex-3,ey+3,7,2)});
+ const hx=hero.cx*T,hy=hero.cy*T;
+ const hg=x.createRadialGradient(hx,hy,10,hx,hy,150);hg.addColorStop(0,'rgba(255,220,150,.20)');hg.addColorStop(1,'rgba(0,0,0,.28)');
+ x.fillStyle=hg;x.fillRect(0,0,cv.width,cv.height);
+ x.fillStyle='#0009';x.beginPath();x.ellipse(hx,hy+15,13,4.4,0,0,7);x.fill();
+ x.fillStyle='#7ee08a';x.fillRect(hx-9,hy-8,18,22);x.fillStyle='#f2c49b';x.fillRect(hx-7,hy-20,14,13);
+ x.fillStyle='#3a2a20';x.fillRect(hx-7,hy-22,14,6);x.fillStyle='#221a33';x.fillRect(hx-4,hy-14,3,3);x.fillRect(hx+2,hy-14,3,3);
+ x.strokeStyle='#7ee08a';x.lineWidth=2;x.setLineDash([5,5]);x.beginPath();x.arc(hx,hy,24,0,7);x.stroke();x.setLineDash([]);
+ // minimap
+ const mx=cv.width-168,my=14;x.fillStyle='#0c0a18e8';x.fillRect(mx,my,154,106);
+ x.strokeStyle='#574a8f';x.strokeRect(mx,my,154,106);
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++)if(g[j][i]===0){x.fillStyle='#8d7fb8';x.fillRect(mx+5+i*2,my+5+j*2,2,2)}
+ x.fillStyle='#7ee08a';x.fillRect(mx+3+hero.cx*2,my+3+hero.cy*2,5,5);
+ x.fillStyle='#f0c75e';x.fillRect(mx+3+far.cx*2,my+3+far.cy*2,5,5);
+ x.fillStyle='#cfc6ea';x.font='11px sans-serif';x.textAlign='left';x.fillText('小地图',mx+8,my+100);
+ cv._treasures=treasures;
+}
+drawMap();
+$('map').addEventListener('click',e=>{
+ const cv=$('map'),r=cv.getBoundingClientRect();
+ const mx=(e.clientX-r.left)*cv.width/r.width,my=(e.clientY-r.top)*cv.height/r.height;
+ const t=(cv._treasures||[]).find(t=>Math.hypot(t.x-mx,t.y-my)<42);
+ const x=cv.getContext('2d');
+ if(t&&!t.open){t.open=true;
+  const rewards=['打开宝箱：+3 技能点','打开宝箱：抽卡机会 ×1','打开宝箱：碎片 +14，够抽一次','打开宝箱：幸运 +1 持续本层'];
+  const msg=rewards[Math.floor(Math.random()*rewards.length)];
+  x.fillStyle='#0c0a18ee';x.fillRect(t.x-118,t.y-58,236,34);x.strokeStyle='#e8c476';x.strokeRect(t.x-118,t.y-58,236,34);
+  x.fillStyle='#ffd97a';x.font='bold 15px sans-serif';x.textAlign='center';x.fillText(msg,t.x,t.y-36);
+  for(let i=0;i<22;i++){x.fillStyle=['#ffd97a','#fff','#ff9ecb'][i%3];
+   x.fillRect(t.x+(Math.random()-.5)*90,t.y-14-Math.random()*46,4,4)}
+  sfx('coin');
+ }else if(t){sfx('hit')}
+});
+/* ============ guide kitten ============ */
+function drawKitten(cv,t,mood){
+ const x=cv.getContext('2d'),u=cv.width/28;x.clearRect(0,0,cv.width,cv.height);const P=px(x,u);
+ const bob=Math.round(Math.sin(t/380)*.55),blink=(t%3600)>3400,Y=bob;
+ x.fillStyle='#00000055';x.beginPath();x.ellipse(14*u,26.2*u,7*u,1.4*u,0,0,7);x.fill();
+ // tail
+ x.strokeStyle='#f2e3d5';x.lineWidth=2.6*u;x.lineCap='round';
+ x.beginPath();x.moveTo(20.5*u,(22+Y)*u);x.quadraticCurveTo(26*u,(20+Y)*u,25.2*u,(14.5+Math.sin(t/300)*1.2+Y)*u);x.stroke();
+ x.strokeStyle='#e8a87c';x.beginPath();x.moveTo(25.2*u,(16+Y)*u);x.lineTo(25.2*u,(14.2+Math.sin(t/300)*1.2+Y)*u);x.stroke();
+ // body
+ P(8.4,17.6+Y,11.2,7.6,'#fdf6ec');P(11,19.4+Y,6,5.8,'#fff');
+ P(7.6,24.2+Y,4.6,2,'#fdf6ec');P(15.8,24.2+Y,4.6,2,'#fdf6ec');
+ P(9,25.4+Y,.7,.9,'#f5a8c0');P(10.4,25.4+Y,.7,.9,'#f5a8c0');P(17.2,25.4+Y,.7,.9,'#f5a8c0');P(18.6,25.4+Y,.7,.9,'#f5a8c0');
+ // head
+ P(6.4,5.4+Y,15.2,12.4,'#fdf6ec');
+ P(6.4,2.2+Y,4.2,4.6,'#fdf6ec');P(17.4,2.2+Y,4.2,4.6,'#fdf6ec');
+ P(7.5,3.4+Y,2.2,2.8,'#f5a8c0');P(18.4,3.4+Y,2.2,2.8,'#f5a8c0');
+ P(12.6,5.4+Y,2.8,2.2,'#f2c49b'); // forehead patch
+ // bow
+ P(17.6,4.4+Y,3,2.4,'#e86a92');P(20.8,4.4+Y,3,2.4,'#e86a92');P(20.2,4.9+Y,1.4,1.4,'#c94f78');
+ // eyes
+ const ey=10.6+Y;
+ if(mood==='smug'){P(9.2,ey+.8,3.2,.7,'#33241c');P(15.6,ey+.8,3.2,.7,'#33241c')}
+ else if(blink){P(9.4,ey+1.2,3,.6,'#33241c');P(15.8,ey+1.2,3,.6,'#33241c')}
+ else{P(9.7,ey,2.5,3.4,'#33241c');P(15.9,ey,2.5,3.4,'#33241c');
+  P(10.4,ey+.4,.9,.9,'#fff');P(16.6,ey+.4,.9,.9,'#fff');P(11.2,ey+2,.55,.55,'#ffd9e8');P(17.4,ey+2,.55,.55,'#ffd9e8')}
+ P(13.3,14+Y,1.5,.95,'#e86a92');
+ if(mood==='smug'){x.strokeStyle='#8a5a4a';x.lineWidth=u*.42;x.beginPath();x.arc(14.9*u,(14.6+Y)*u,1.7*u,.15,1.7);x.stroke()}
+ else{x.strokeStyle='#8a5a4a';x.lineWidth=u*.42;x.beginPath();x.arc(13*u,(14.4+Y)*u,1.25*u,.2,2.6);x.stroke();
+  x.beginPath();x.arc(15.2*u,(14.4+Y)*u,1.25*u,.5,2.9);x.stroke()}
+ P(7.8,13.8+Y,2.6,1.5,'#f5a8c099');P(17.6,13.8+Y,2.6,1.5,'#f5a8c099');
+ x.strokeStyle='#d8bfa8';x.lineWidth=u*.3;
+ [[3.4,12.6,7,13.4],[3.6,15,7,14.6],[24.6,12.6,21,13.4],[24.4,15,21,14.6]].forEach(l=>{
+  x.beginPath();x.moveTo(l[0]*u,(l[1]+Y)*u);x.lineTo(l[2]*u,(l[3]+Y)*u);x.stroke()});
+ // collar + bell
+ P(9.6,17.2+Y,8.8,1.5,'#e86a92');P(13,18.4+Y,2,2,'#ffd166');P(13.7,19.6+Y,.6,.7,'#b98a3e');
+}
+const GUIDE=[
+'喵呜，你醒啦？人家叫团团，是地牢向导，今天第一天上班，有点紧张……你别走太快，等我一下嘛。',
+'先说好哦，方向键走路，撞到敌人就是打它。按钮上都写了是干嘛的，喝药、下楼、抽卡，照着点就行。',
+'打怪会掉碎片，攒够 10 个就能抽卡。抽到技能点记得加点，攻击、防御、幸运，想加哪个加哪个。',
+'1、2、3 是你的职业技能，冷却好了就放，别省着。省着省着……<span class="aside">（小声）上一个勇者就是省死的。</span>',
+'血少了就喝药，站楼梯上点下楼。一直往下走，第三十层有大魔王，打赢他你就能回家啦。',
+'对了对了，地图上有宝藏点，走近了点一下就能打开。还有……<span class="aside">你要是觉得哪里不对劲，千万别回头看我哦。</span>'
+];
+let gi=0,typeTimer=null;
+function guideTo(i){gi=Math.max(0,Math.min(GUIDE.length-1,i));
+ const el=$('bubble'),full=GUIDE[gi];clearInterval(typeTimer);
+ const plain=full.replace(/<[^>]+>/g,'');let n=0;
+ typeTimer=setInterval(()=>{n+=2;el.innerHTML=plain.slice(0,n);if(n>=plain.length){clearInterval(typeTimer);el.innerHTML=full}},24);
+ $('dots').innerHTML=GUIDE.map((_,k)=>`<i class="${k<=gi?'on':''}"></i>`).join('');
+ $('nextbtn').textContent=gi>=GUIDE.length-1?'听完了，出发':'下一句';
+}
+function nextGuide(){if(gi<GUIDE.length-1)guideTo(gi+1);else sfx('level')}
+guideTo(0);
+(function loop(t){drawKitten($('guidecat'),t||0,'cute');requestAnimationFrame(loop)})(0);
+/* ============ fourth wall ============ */
+let pokes=0,wallMood='cute';
+function drawWall(t){
+ const cv=$('wallcv'),x=cv.getContext('2d');x.clearRect(0,0,960,300);
+ // brick wall backdrop
+ for(let j=0;j<7;j++)for(let i=0;i<16;i++){x.fillStyle=(i+j)%2?'#1d1836':'#221c40';
+  x.fillRect(i*62+(j%2)*31-31,j*27,58,24)}
+ x.fillStyle='#17122e';x.fillRect(0,186,960,114);
+ for(let i=0;i<14;i++){x.fillStyle=i%2?'#1e1838':'#241c44';x.fillRect(i*72,186,68,114)}
+ // entrance arch
+ x.fillStyle='#0a0817';x.beginPath();x.moveTo(90,300);x.lineTo(90,120);x.quadraticCurveTo(170,40,250,120);x.lineTo(250,300);x.closePath();x.fill();
+ x.strokeStyle='#574a8f';x.lineWidth=7;x.beginPath();x.moveTo(90,300);x.lineTo(90,120);x.quadraticCurveTo(170,40,250,120);x.lineTo(250,300);x.stroke();
+ x.fillStyle='#cfc6ea';x.font='14px sans-serif';x.textAlign='center';x.fillText('地牢入口',170,52);
+ x.fillStyle='#ffd97a';x.font='bold 13px sans-serif';x.fillText('← 往回走',170,286);
+ // hero silhouette looking out
+ const hx=430,hy=196+Math.sin(t/500)*3;
+ x.fillStyle='#0009';x.beginPath();x.ellipse(hx,282,44,9,0,0,7);x.fill();
+ x.fillStyle='#7ee08a';x.fillRect(hx-24,hy,48,62);x.fillStyle='#f2c49b';x.fillRect(hx-19,hy-38,38,36);
+ x.fillStyle='#3a2a20';x.fillRect(hx-19,hy-44,38,16);
+ x.fillStyle='#221a33';x.fillRect(hx+4,hy-24,7,9);x.fillRect(hx-13,hy-24,7,9);
+ // kitten peeking toward screen
+ const kc=document.createElement('canvas');kc.width=kc.height=196;drawKitten(kc,t,wallMood);
+ x.drawImage(kc,600,86,196,196);
+ x.fillStyle='#fff';x.font='15px sans-serif';x.textAlign='left';
+ x.fillText(wallMood==='smug'?'团团：被你发现啦。':'团团：（假装在看别处）',596,72);
+ requestAnimationFrame(drawWall);
+}
+requestAnimationFrame(drawWall);
+const WALL={
+ back:['你往回走出入口，外面不是草原，是<b>一面发光的墙</b>，墙上有一排小图标。团团追出来：「哎呀别往那边走，那边是……是结界啦！」你捡到一张外卖券，回了 10 血。',
+       '又往回走？墙上那个绿色图标亮了一下。团团把你往回推：「勇者大人，魔王在下面，不在外面。」'],
+ poke:['团团缩了一下：「喵？」','「别戳了，人家在带路呢。」','「再戳我可要……可要告诉魔王你来了哦。」',
+       '团团叹气，吐出一颗糖：「给你，回血。别戳了。」','她盯着屏幕外，慢慢笑了：「你是不是真人玩的呀？手还挺闲。」'],
+ night:['系统弹窗跳出来。团团揉眼睛：「都半夜三点了还不睡……<b>你那边的身体</b>不要啦？」她说完自己愣了一下，赶紧改口：「我是说，勇者的身体！」'],
+ ur:['金光爆闪。团团探出半个身子撒花：「UR！我就知道你行！」<b>她探出的方向，是屏幕外面。</b>']
+};
+let backN=0;
+function wallAct(kind){
+ const pop=$('syspop');pop.classList.remove('show');
+ if(kind==='poke'){pokes++;$('wallres').innerHTML=WALL.poke[Math.min(pokes-1,4)];
+  if(pokes>=5)wallMood='smug';sfx('coin')}
+ if(kind==='back'){$('wallres').innerHTML=WALL.back[Math.min(backN++,1)];sfx('potion')}
+ if(kind==='night'){pop.innerHTML='<b>系统提示</b>：检测到玩家心率偏高，建议休息。';pop.classList.add('show');
+  $('wallres').innerHTML=WALL.night[0];sfx('hit')}
+ if(kind==='ur'){$('wallres').innerHTML=WALL.ur[0];sfx('card')}
+}
+/* ============ dodge + sfx ============ */
+let AC=null;
+function sfx(kind){
+ AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+ if(AC.state==='suspended')AC.resume();
+ const t0=AC.currentTime,master=AC.createGain();master.gain.value=.5;master.connect(AC.destination);
+ const tone=(f0,f1,dur,type,vol,delay=0)=>{const o=AC.createOscillator(),g=AC.createGain();
+  o.type=type;o.frequency.setValueAtTime(f0,t0+delay);o.frequency.exponentialRampToValueAtTime(Math.max(f1,1),t0+delay+dur);
+  g.gain.setValueAtTime(vol,t0+delay);g.gain.exponentialRampToValueAtTime(.001,t0+delay+dur);
+  o.connect(g);g.connect(master);o.start(t0+delay);o.stop(t0+delay+dur+.02)};
+ const noise=(dur,vol,freq)=>{const len=AC.sampleRate*dur,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  const src=AC.createBufferSource();src.buffer=buf;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;
+  const g=AC.createGain();g.gain.value=vol;src.connect(f);f.connect(g);g.connect(master);src.start()};
+ if(kind==='hit'){tone(180,55,.22,'square',.32);noise(.14,.2,500)}
+ if(kind==='coin'){tone(988,988,.09,'square',.16);tone(1319,1319,.22,'square',.16,.09)}
+ if(kind==='card'){[659,784,988,1319,1568].forEach((f,i)=>tone(f,f,.34,'triangle',.2,i*.085));noise(.5,.05,6000)}
+ if(kind==='level'){[523,659,784,1047].forEach((f,i)=>tone(f,f,.4,'triangle',.22,i*.11))}
+ if(kind==='potion'){tone(420,880,.3,'sine',.24);tone(660,990,.26,'sine',.16,.12)}
+ if(kind==='dodge'){noise(.34,.34,1400);tone(700,240,.3,'sine',.1)}
+}
+let dodgeT=-1;
+function dodge(){dodgeT=performance.now();sfx('dodge')}
+function drawDodge(t){
+ const cv=$('dodgecv'),x=cv.getContext('2d');x.clearRect(0,0,960,230);
+ for(let j=0;j<5;j++)for(let i=0;i<16;i++){x.fillStyle=(i+j)%2?'#1a1533':'#1f193c';x.fillRect(i*62+(j%2)*31-31,j*26,58,23)}
+ x.fillStyle='#241c44';x.fillRect(0,152,960,78);
+ for(let i=0;i<14;i++){x.fillStyle=i%2?'#2a2150':'#211a40';x.fillRect(i*72,152,68,78)}
+ // enemy archer right
+ const ex=790,ey=86;x.fillStyle='#0009';x.beginPath();x.ellipse(ex,196,38,8,0,0,7);x.fill();
+ x.fillStyle='#4a5e3a';x.fillRect(ex-22,ey,44,74);x.fillStyle='#c9d6b8';x.fillRect(ex-17,ey-34,34,32);
+ x.fillStyle='#221a33';x.fillRect(ex-11,ey-22,6,8);x.fillRect(ex+6,ey-22,6,8);
+ x.strokeStyle='#8a5a2b';x.lineWidth=6;x.beginPath();x.arc(ex-34,ey+26,40,-1.2,1.2);x.stroke();
+ x.fillStyle='#cfc6ea';x.font='14px sans-serif';x.textAlign='center';x.fillText('弓箭手',ex,44);
+ const p=dodgeT<0?0:Math.min((t-dodgeT)/520,1);
+ const hx=180+p*330,hy=118-Math.sin(p*Math.PI)*36;
+ // arrow
+ if(dodgeT>0&&p<1){const ax=740-p*430,ay=104+Math.sin(p*Math.PI)*8;
+  x.strokeStyle='#e8e2d0';x.lineWidth=4;x.beginPath();x.moveTo(ax,ay);x.lineTo(ax+44,ay);x.stroke();
+  x.fillStyle='#e74c3c';x.beginPath();x.moveTo(ax,ay);x.lineTo(ax+13,ay-6);x.lineTo(ax+13,ay+6);x.closePath();x.fill()}
+ // afterimages
+ if(p>0&&p<1)for(let k=1;k<=4;k++){const q=Math.max(p-k*.09,0),gx=180+q*330,gy=118-Math.sin(q*Math.PI)*36;
+  x.globalAlpha=.34-k*.07;x.fillStyle='#7ee08a';x.beginPath();x.arc(gx,gy,30,0,7);x.fill();x.globalAlpha=1}
+ // hero rolling
+ x.save();x.translate(hx,hy);x.rotate(p*Math.PI*2);
+ x.fillStyle='#7ee08a';x.fillRect(-24,-6,48,54);x.fillStyle='#f2c49b';x.fillRect(-19,-42,38,36);
+ x.fillStyle='#3a2a20';x.fillRect(-19,-48,38,16);x.fillStyle='#221a33';x.fillRect(-12,-28,7,9);x.fillRect(6,-28,7,9);
+ x.fillStyle='#2c4a5e';x.fillRect(-20,48,16,20);x.fillRect(5,48,16,20);x.restore();
+ if(p>=.55&&dodgeT>0){x.fillStyle='#ffd97a';x.font='800 30px sans-serif';x.textAlign='center';
+  x.fillText('MISS',hx,hy-78)}
+ x.fillStyle='#a79fc0';x.font='14px sans-serif';x.textAlign='left';
+ x.fillText('双击方向 / 闪避键：翻滚 + 残影 + 无敌帧',26,40);
+ requestAnimationFrame(drawDodge);
+}
+requestAnimationFrame(drawDodge);
+/* ============ bosses ============ */
+function drawBoss(cv,kind,t){
+ const x=cv.getContext('2d'),u=cv.width/30;x.clearRect(0,0,cv.width,cv.height);const P=px(x,u);
+ const bob=Math.round(Math.sin(t/460)*.5),Y=bob;
+ x.fillStyle='#00000066';x.beginPath();x.ellipse(15*u,27.4*u,8.4*u,1.5*u,0,0,7);x.fill();
+ if(kind==='hound'){
+  // body
+  P(7,16+Y,16,8,'#4a3040');P(7,16+Y,16,2.4,'#5e3d50');
+  P(8.4,23.4+Y,3,4,'#3a2531');P(18.6,23.4+Y,3,4,'#3a2531');
+  P(7.8,26.8+Y,4.2,1.4,'#2a1a23');P(18,26.8+Y,4.2,1.4,'#2a1a23');
+  // tail flame
+  x.fillStyle='#ff8a3d';x.beginPath();x.moveTo(23*u,(17+Y)*u);x.quadraticCurveTo(28.6*u,(12+Y)*u,26.4*u,(7+Math.sin(t/200)*1.4+Y)*u);
+  x.quadraticCurveTo(24.4*u,(12+Y)*u,22*u,(14.6+Y)*u);x.closePath();x.fill();
+  x.fillStyle='#ffd166';x.beginPath();x.moveTo(23.6*u,(15.6+Y)*u);x.quadraticCurveTo(26.6*u,(12+Y)*u,25.6*u,(9.6+Y)*u);
+  x.quadraticCurveTo(24*u,(12.4+Y)*u,23*u,(14+Y)*u);x.closePath();x.fill();
+  // three heads
+  [[3.4,9.6],[11.4,6.4],[19.4,9.6]].forEach(([hx,hy],i)=>{
+   P(hx,hy+Y,7.2,6.4,'#5e3d50');P(hx,hy+Y,7.2,1.8,'#73506a');
+   P(hx+.6,hy-2.6+Y,1.8,3,'#3a2531');P(hx+4.8,hy-2.6+Y,1.8,3,'#3a2531');
+   P(hx+1.2,hy+2.6+Y,1.5,1.5,'#ff5c4d');P(hx+4.5,hy+2.6+Y,1.5,1.5,'#ff5c4d');
+   P(hx+1.7,hy+3+Y,.55,.55,'#fff');P(hx+5,hy+3+Y,.55,.55,'#fff');
+   P(hx+.8,hy+5+Y,5.6,1.5,'#2a1a23');
+   for(let k=0;k<4;k++)P(hx+1.1+k*1.4,hy+5+Y,.8,1.5,'#fff');
+   x.fillStyle='#ff8a3d';x.beginPath();x.ellipse((hx+3.6)*u,(hy+7.6+Y)*u,1.15*u,(1.9+Math.sin(t/160+i)*.5)*u,0,0,7);x.fill();
+   x.fillStyle='#ffd166';x.beginPath();x.ellipse((hx+3.6)*u,(hy+7.3+Y)*u,.6*u,1.05*u,0,0,7);x.fill();
+  });
+  // collar chains
+  P(9,15.2+Y,12,1.4,'#95a5b8');for(let k=0;k<5;k++)P(9.8+k*2.4,15.5+Y,.9,.9,'#5e6b7d');
+ }
+ if(kind==='demon'){
+  // wings
+  x.fillStyle='#5e1f2e';x.beginPath();x.moveTo(10*u,(12+Y)*u);x.quadraticCurveTo(1*u,(3+Y)*u,2.4*u,(15+Y)*u);
+  x.quadraticCurveTo(6*u,(12.6+Y)*u,6.4*u,(18+Y)*u);x.quadraticCurveTo(8.6*u,(15+Y)*u,10*u,(17+Y)*u);x.closePath();x.fill();
+  x.beginPath();x.moveTo(20*u,(12+Y)*u);x.quadraticCurveTo(29*u,(3+Y)*u,27.6*u,(15+Y)*u);
+  x.quadraticCurveTo(24*u,(12.6+Y)*u,23.6*u,(18+Y)*u);x.quadraticCurveTo(21.4*u,(15+Y)*u,20*u,(17+Y)*u);x.closePath();x.fill();
+  x.strokeStyle='#8a3049';x.lineWidth=u*.5;
+  x.beginPath();x.moveTo(10*u,(12+Y)*u);x.quadraticCurveTo(4*u,(8+Y)*u,2.8*u,(14.4+Y)*u);x.stroke();
+  x.beginPath();x.moveTo(20*u,(12+Y)*u);x.quadraticCurveTo(26*u,(8+Y)*u,27.2*u,(14.4+Y)*u);x.stroke();
+  // body
+  P(10.6,12.6+Y,8.8,10.6,'#8a3049');P(10.6,12.6+Y,8.8,2.2,'#a83d5a');
+  P(12.2,15.6+Y,5.6,5.6,'#c96a7d');P(14.4,16.6+Y,1.2,3.6,'#8a3049');
+  P(11,23+Y,3.2,4,'#5e1f2e');P(15.8,23+Y,3.2,4,'#5e1f2e');
+  P(10.4,26.6+Y,4.4,1.4,'#33241c');P(15.2,26.6+Y,4.4,1.4,'#33241c');
+  // arms + claws
+  P(7.8,13.2+Y,3,8,'#8a3049');P(19.2,13.2+Y,3,8,'#8a3049');
+  for(let k=0;k<3;k++){P(7.6+k*1.05,21+Y,.62,2.2,'#e8e2d0');P(19.4+k*1.05,21+Y,.62,2.2,'#e8e2d0')}
+  // head + horns
+  P(11,4.6+Y,8,7.6,'#a83d5a');
+  x.fillStyle='#e8e2d0';x.beginPath();x.moveTo(11.4*u,(5.4+Y)*u);x.quadraticCurveTo(8.6*u,(1.6+Y)*u,10.6*u,(.8+Y)*u);
+  x.quadraticCurveTo(11.8*u,(3+Y)*u,13*u,(4.8+Y)*u);x.closePath();x.fill();
+  x.beginPath();x.moveTo(18.6*u,(5.4+Y)*u);x.quadraticCurveTo(21.4*u,(1.6+Y)*u,19.4*u,(.8+Y)*u);
+  x.quadraticCurveTo(18.2*u,(3+Y)*u,17*u,(4.8+Y)*u);x.closePath();x.fill();
+  P(12.4,7.8+Y,1.7,1.7,'#ffd166');P(15.9,7.8+Y,1.7,1.7,'#ffd166');
+  P(12.9,8.3+Y,.7,.7,'#221a33');P(16.4,8.3+Y,.7,.7,'#221a33');
+  P(12.6,10.6+Y,4.8,1.3,'#4a1420');
+  for(let k=0;k<4;k++)P(13+k*1.15,10.6+Y,.66,1.5,'#fff');
+  // trident
+  P(24.6,6+Y,.8,19,'#8a5a2b');P(23.2,3.4+Y,.7,3.4,'#c8ccd8');P(24.65,2.6+Y,.7,4.2,'#c8ccd8');P(26.1,3.4+Y,.7,3.4,'#c8ccd8');
+  P(23.2,6.4+Y,3.6,.8,'#c8ccd8');
+ }
+ if(kind==='boss'){
+  // throne
+  P(6.4,4,17.2,21,'#3a2c5e');P(7.6,5.2,14.8,18.6,'#4c3a78');
+  P(6.4,2.2,3.4,4,'#e8c476');P(20.2,2.2,3.4,4,'#e8c476');P(13.2,1.2,3.6,4.6,'#e8c476');
+  circ2(x,u,15,3.4,1.5,'#ff5c8a');
+  P(5.4,22.6,19.2,3.4,'#574a8f');P(4.2,25.6,21.6,2.4,'#3a2c5e');
+  // cape
+  P(8.6,13.4+Y,12.8,10,'#7a1c3d');
+  const kc=document.createElement('canvas');kc.width=kc.height=280;
+  drawKitten(kc,t,'smug');x.drawImage(kc,3.4*u,(3.2+Y)*u,23.2*u,23.2*u);
+  // crown tilted
+  x.save();x.translate(19.6*u,(5.6+Y)*u);x.rotate(.24);x.fillStyle='#ffd166';
+  x.fillRect(-3*u,-1*u,6*u,2.2*u);
+  [-3,-1.1,.8].forEach(off=>{x.beginPath();x.moveTo(off*u,-1*u);x.lineTo((off+.95)*u,-3.4*u);x.lineTo((off+1.9)*u,-1*u);x.closePath();x.fill()});
+  x.fillStyle='#ff5c8a';x.beginPath();x.arc(0,.1*u,.8*u,0,7);x.fill();x.restore();
+ }
+}
+function circ2(x,u,cx,cy,r,c){x.fillStyle=c;x.beginPath();x.arc(cx*u,cy*u,r*u,0,7);x.fill()}
+const BOSSES=[
+{kind:'hound',floor:'第 10 层',name:'地狱三头犬',en:'CERBERUS',glow:'#ff8a3d',
+ desc:'看门的。三个头轮流喷火，一个头睡觉另外两个盯着你。',
+ line:'「汪。汪汪。……第三个头说：他心跳好快，是活的。」',
+ skills:'三头喷火 · 扑咬 · 睡着的头会突然醒'},
+{kind:'demon',floor:'第 20 层',name:'恶魔管家',en:'THE BUTLER',glow:'#e05a8a',
+ desc:'魔王的手下，负责打理地牢。打架之前先鞠躬，礼数周全。',
+ line:'「客人这边请。主人吩咐了，陪您多玩一会儿，别让您睡着。」',
+ skills:'三叉戟横扫 · 召唤小恶魔 · 礼貌地回血'},
+{kind:'boss',floor:'第 30 层 · 最终 Boss',name:'团团',en:'THE GUIDE HERSELF',glow:'#ffd166',
+ desc:'一路陪你下来的向导，坐在王座上，皇冠戴歪了。她就是魔王。',
+ line:'「惊不惊喜？我装新手装得像不像？」',
+ skills:'嘲笑攻击 · 抢你的抽卡 · 每次台词都不一样'}
+];
+$('bosses').innerHTML=BOSSES.map(b=>`<article class="job" style="--glow:${b.glow}55">
+<div class="stage" style="height:216px"><span class="jtag">${b.floor}</span><canvas class="pix" width="210" height="196" data-boss="${b.kind}"></canvas></div>
+<div class="jbody"><div class="jname">${b.name}<small>${b.en}</small></div><p class="jdesc">${b.desc}</p>
+<div class="atk">${b.line}</div><div class="chips"><span class="chip">${b.skills}</span></div></div></article>`).join('');
+const bossCvs=[...document.querySelectorAll('[data-boss]')];
+(function loopB(t){bossCvs.forEach((cv,i)=>drawBoss(cv,cv.dataset.boss,t+i*500));requestAnimationFrame(loopB)})(0);
+const TAUNTS=[
+'「哟，走到这儿了？我还以为你会在第十层被狗追着跑呢。」',
+'「抽卡抽得挺开心啊。那些卡，是我一张一张画的。」',
+'「你刚才算伤害的样子，认真得像在考试。好，很好。」',
+'「死了几次了？我都记着呢。重来吧，我等你。」',
+'「别瞪我。瞪我说明你脑子还转得动，我高兴还来不及。」',
+'「这一层没有宝藏，只有我。失望吗？失望就对了，情绪也是力气。」',
+'「你以为你在打魔王？你在跟我抢最后一块小鱼干。」',
+'「来，打赢我。打赢了，我就告诉你外面现在是几点。」',
+'「手抖什么。心跳这么快……嗯，活得挺有劲。」',
+'「我装新手装了三十层，你一次都没怀疑过。笨蛋。」',
+'「这一招我教过你的，忘了？那我再教你一次，用打的。」',
+'「哭什么。眼泪也是咸的，说明身体还在工作。」'
+];
+let lastTaunt=-1,tauntN=0;
+function taunt(){let i;do{i=Math.floor(Math.random()*TAUNTS.length)}while(i===lastTaunt);lastTaunt=i;tauntN++;
+ $('tauntres').innerHTML=`团团（第 ${tauntN} 句）：<b>${TAUNTS[i]}</b>`;sfx('hit')}
+/* ============ story ============ */
+const STORY=[
+['开场','勇者醒来','你在一间石室里醒来，什么都不记得。团团蹲在门口，铃铛一响：「你醒啦？我是向导，今天第一天上班。」她说地牢有三十层，魔王在最底下，打赢就能回家。你信了。','伏笔：她说「你醒啦」，不像第一次见你。'],
+['1–9 层','热闹的下行','打怪、抽卡、加点，热梗卡一张张翻开。怪物临死前总说怪话：史莱姆说「别睡」，骷髅说「骨头都躺平了，你不许躺」。你只当是游戏台词。','怪物台词：「心跳声好吵，吵得我睡不着。」'],
+['第 10 层','地狱三头犬','看门犬三个头轮流喷火。打到一半，一个头忽然凑近闻了闻你：「活的。主人说，活的要放过去一半。」团团在后面咳了一声，狗立刻闭嘴。','伏笔：狗听团团的话，不听魔王的。'],
+['11–19 层','不对劲','墙上开始出现不属于地牢的东西：心电图的波纹、输液管一样的藤蔓、写着「探视时间」的木牌。团团解释得飞快，快得像背过。半夜打开游戏，她会催你睡，又怕你真睡。','怪物台词：「外面有人喊你名字，你听不见吗？」'],
+['第 20 层','恶魔管家','管家鞠躬迎战：「主人吩咐，陪您多玩一会儿，别让您睡着。」打赢后他交出一把钥匙，钥匙上刻着病房号。你问团团，她把脸埋进爪子里装睡。','伏笔：钥匙上的数字，你好像认识。'],
+['21–29 层','记忆碎片','宝藏点开出的不再是金币，是碎片：一扇窗、一碗粥、床边小猫的呼噜声。抽卡的卡面慢慢变了，热梗底下透出病房的白。团团的话越来越少，尾巴却越甩越急。','怪物台词：「她守了你好久，眼睛都不敢闭。」'],
+['第 30 层','揭晓','王座上坐着团团，皇冠戴歪。她先嘲笑你，句句不一样，气得你脑子飞转。打到最后她停手：「够了。你的脑子，醒过来了。」地牢的墙一层层变成白色。','真相：你病了，意识沉了很久。她造了这个游戏，只为让你一直想、一直算、一直生气——脑细胞动着，人就还有救。'],
+['结局','睁眼','你睁开眼，病房的灯有点晃。床边趴着一只小猫，瘦了一圈，铃铛还是那个铃铛。她抬头看你，哑着嗓子叫了一声，像在说：笨蛋，终于醒了。通关奖励不是宝藏，是回家。','最后一句台词：「下次不许睡这么久。听见没？」']
+];
+$('storyline').innerHTML=STORY.map((s,i)=>`
+<div style="display:flex;gap:18px;${i<STORY.length-1?'border-bottom:1px solid #26204a;':''}padding:18px 4px">
+<div style="flex:0 0 92px;text-align:right">
+<div style="color:var(--gold);font-weight:800;font-size:14px">${s[0]}</div>
+<div style="color:var(--faint);font-size:11px;margin-top:3px">${s[1]}</div></div>
+<div style="flex:0 0 auto;display:flex;flex-direction:column;align-items:center">
+<span style="width:13px;height:13px;border-radius:50%;background:${i===STORY.length-1?'#ffd166':'#2c2547'};border:2px solid var(--gold2);margin-top:3px"></span>
+${i<STORY.length-1?'<span style="flex:1;width:2px;background:#2c2547;margin-top:5px"></span>':''}</div>
+<div style="flex:1"><p style="margin:0;color:var(--dim);line-height:1.95;font-size:14.5px">${s[2]}</p>
+<p style="margin:9px 0 0;color:#c9a86a;font-size:13px;line-height:1.7">${s[3]}</p></div></div>`).join('');
+</script></body></html>

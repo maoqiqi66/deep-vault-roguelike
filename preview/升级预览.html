@@ -1,0 +1,72 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deep Vault 升级预览</title><style>
+*{box-sizing:border-box}body{margin:0;background:#09080d;color:#eee;font-family:system-ui,sans-serif;padding:16px}
+h1{color:#f0c75e;text-align:center}h2{color:#f0c75e;margin-top:28px}.sub{text-align:center;color:#aaa}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.card{border-radius:14px;padding:14px;min-height:210px;position:relative;overflow:hidden;cursor:pointer;transition:.3s}
+.card:hover{transform:translateY(-4px) rotate(-1deg)}.card .e{font-size:52px;text-align:center;margin:18px}
+.r-N{background:linear-gradient(160deg,#333,#555);border:2px solid #888}.r-R{background:linear-gradient(160deg,#123,#1b4f72);border:2px solid #5dade2}
+.r-SR{background:linear-gradient(160deg,#2c1650,#6c3483);border:2px solid #bb8fce}.r-SSR{background:linear-gradient(160deg,#4a2c00,#b7950b);border:2px solid gold;box-shadow:0 0 18px #f0c75e66}
+.r-UR{background:linear-gradient(160deg,#500,#c0392b,#f39c12);border:2px solid #ff6b6b;box-shadow:0 0 24px #ff6b6b88}
+.badge{position:absolute;top:8px;right:8px;background:#0008;padding:2px 8px;border-radius:99px}
+.job{background:#171423;border:1px solid #443a66;border-radius:14px;padding:12px;text-align:center}
+canvas{image-rendering:pixelated;background:#100e18;border-radius:12px;max-width:100%}
+button{background:#f0c75e;border:0;padding:10px 16px;border-radius:99px;font-weight:700;margin:4px}
+#cat{display:flex;gap:12px;align-items:flex-start;background:#171423;padding:14px;border-radius:14px}
+#bubble{background:#fff;color:#222;padding:12px;border-radius:14px;flex:1}
+#stage{position:relative;height:220px;background:#171423;border-radius:14px;overflow:hidden}
+#hero{position:absolute;left:40px;top:90px;font-size:54px;transition:none}
+.wall{border:2px dashed #f0c75e;padding:14px;border-radius:14px;background:#1c1428}
+</style></head><body>
+<h1>⚔️ DEEP VAULT 升级预览</h1><p class="sub">先看样子，点头再全改 · 地图 / 抽卡 / 职业 / 指引 / 第四面墙 / 闪避</p>
+
+<h2>1. 地图扩展：48×32 → 72×48</h2>
+<p>房间从11个涨到18个，多加宝箱房、祭坛房、陷阱走廊、隐藏墙后小房间。镜头跟随+小地图，手机不挤。</p>
+<canvas id="map" width="720" height="480"></canvas>
+<p><button onclick="drawMap()">换一张地图看看</button> <span id="mapinfo"></span></p>
+
+<h2>2. 抽卡页面：每张卡长得不一样</h2>
+<p>点任意卡翻面。N灰、R蓝、SR紫、SSR金光、UR红金爆闪；卡面图案按梗单独画，不再一个emoji走天下。</p>
+<div class="grid" id="cards"></div>
+<p><button onclick="drawCard()">🎰 抽一张试试</button> <span id="drawres"></span></p>
+
+<h2>3. 7职业形象：各长各的</h2>
+<div class="grid" id="jobs"></div>
+
+<h2>4. 新手指引：小黑猫陪你</h2>
+<div id="cat"><div style="font-size:56px">🐈‍⬛</div><div id="bubble">喵，我是臭猫。方向键走路，撞敌人就是打它。先杀一只怪攒碎片，碎片够10就点抽卡。</div></div>
+<p><button onclick="guide(0)">第1步</button><button onclick="guide(1)">第2步</button><button onclick="guide(2)">第3步</button><button onclick="guide(3)">第4步</button></p>
+
+<h2>5. 打破第四面墙</h2>
+<div class="wall" id="wall">小猫盯着屏幕外：<b>“主人，你刚才是不是想关掉我？往回走试试，入口外面有东西。”</b><br>
+走出地牢入口→来到你的手机桌面边→捡到“外卖券”回血；连点小猫5次它会吐槽；半夜玩它会催你睡觉；抽到UR它会探出屏幕撒花。</div>
+<p><button onclick="wallTalk()">戳小猫一下</button> <span id="wallres"></span></p>
+
+<h2>6. 闪避动画+音效（参考GitHub像素游戏做法）</h2>
+<p>参考：Claw-Survival空格翻滚无敌帧、Riftbound闪避i-frames+合成音效、pixel-game skill的hitstop/残影。咱们做：双击方向/闪避键翻滚，残影+风声，闪开攻击飘MISS。</p>
+<div id="stage"><div id="hero">🧙</div></div>
+<p><button onclick="dodge()">💨 闪避翻滚</button><button onclick="sfx('hit')">🔊 受击音</button><button onclick="sfx('coin')">🔊 拾取音</button><button onclick="sfx('card')">🔊 抽卡音</button></p>
+
+<script>
+function drawMap(){let c=document.getElementById('map'),x=c.getContext('2d');x.fillStyle='#0a0910';x.fillRect(0,0,720,480);
+let rooms=[];for(let i=0;i<18;i++){let w=50+Math.random()*90,h=40+Math.random()*70,rx=10+Math.random()*(700-w),ry=10+Math.random()*(460-h);rooms.push([rx+w/2,ry+h/2]);
+x.fillStyle=['#262230','#2e2a3d','#332b45'][i%3];x.fillRect(rx,ry,w,h);x.strokeStyle='#4c4460';x.strokeRect(rx,ry,w,h);
+x.font='18px serif';x.fillText(['⚔️','💰','🧪','👹','🪤','🕯️'][i%6],rx+8,ry+22)}
+x.strokeStyle='#3a3350';x.lineWidth=10;for(let i=1;i<rooms.length;i++){x.beginPath();x.moveTo(rooms[i-1][0],rooms[i-1][1]);x.lineTo(rooms[i][0],rooms[i][1]);x.stroke()}
+x.font='24px serif';x.fillText('🧙',rooms[0][0],rooms[0][1]);x.fillText('👑',rooms[17][0],rooms[17][1]);
+document.getElementById('mapinfo').textContent='72×48 · 18房间 · 宝箱/祭坛/陷阱房'}drawMap();
+const cards=[['摸鱼','🐟','N','+1技能点'],['哈基米','🐱','SR','+3技能点'],['遥遥领先','🚀','SSR','+5技能点'],['锦鲤附体','🎏','UR','+8技能点'],['Skibidi','🚽','R','+2技能点'],['Gigachad','💪','SSR','+5技能点'],['躺平','🛋️','N','+1技能点'],['科目三','💃','SR','+3技能点']];
+document.getElementById('cards').innerHTML=cards.map(c=>`<div class="card r-${c[2]}" onclick="this.querySelector('.e').textContent='${c[1]}'"><span class="badge">${c[2]}</span><div class="e">🎴</div><b>${c[0]}</b><br>${c[3]}<br><small>点我翻面</small></div>`).join('');
+function drawCard(){let c=cards[Math.floor(Math.random()*cards.length)];document.getElementById('drawres').textContent='抽到 '+c[2]+' '+c[0]+' '+c[1]+' '+c[3];sfx('card')}
+const jobs=[['夜宵猎手','🍜','#e67e22','扔面碗'],['摸鱼高手','🐟','#2ecc71','甩鱼'],['熬夜冠军','🦉','#5d6d7e','扔月亮'],['干饭大王','🍚','#f1c40f','扔饭碗'],['歪卡常客','🎰','#e74c3c','扔卡'],['嘴硬骑士','🛡️','#95a5a6','喷字'],['躺平勇士','🛋️','#9b59b6','扔枕头']];
+document.getElementById('jobs').innerHTML=jobs.map((j,i)=>`<div class="job"><canvas width="96" height="96" id="j${i}"></canvas><br><b>${j[0]}</b><br>${j[1]} 普攻：${j[3]}</div>`).join('');
+jobs.forEach((j,i)=>{let x=document.getElementById('j'+i).getContext('2d');x.fillStyle=j[2];x.fillRect(28,20,40,50);x.fillStyle='#f5cba7';x.fillRect(34,8,28,24);x.fillStyle='#222';x.fillRect(40,18,5,5);x.fillRect(52,18,5,5);x.font='28px serif';x.fillText(j[1],58,62);x.fillStyle=j[2];x.fillRect(30,70,12,20);x.fillRect(54,70,12,20)});
+const guides=['喵，方向键走路，撞敌人就是打它。','杀怪掉碎片，够10点抽卡，抽到技能点自由加点。','1/2/3是职业技能，冷却好了就放，别省。','站楼梯点下楼，30层杀Boss赢。血少喝药，别硬撑。'];
+function guide(i){document.getElementById('bubble').textContent=guides[i]}
+let pokes=0;function wallTalk(){pokes++;document.getElementById('wallres').textContent=['喵？','别戳了主人','再戳我可要探出屏幕了','好吧，给你一颗糖回血🍬','你是不是真人玩的呀'][Math.min(pokes-1,4)]}
+let AC;function sfx(t){AC=AC||new(window.AudioContext||webkitAudioContext)();let o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
+o.frequency.value=t=='hit'?160:t=='coin'?880:660;o.frequency.exponentialRampToValueAtTime(t=='hit'?60:1320,AC.currentTime+.18);g.gain.value=.15;g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.2);o.start();o.stop(AC.currentTime+.22)}
+function dodge(){let h=document.getElementById('hero'),t0=performance.now();sfx('coin');
+function f(t){let p=(t-t0)/450;if(p>1){h.style.left='40px';h.style.transform='';h.textContent='🧙';return}
+h.style.left=(40+p*260)+'px';h.style.transform=`rotate(${p*360}deg)`;h.textContent=p<.5?'💨':'🧙';requestAnimationFrame(f)}requestAnimationFrame(f)}
+</script></body></html>
