@@ -173,5 +173,9 @@ ok('floor 30 boss is tuantuan', bossAt(30)?.bossType==='tuantuan');
 ok('tuantuan has 12 rotating taunts', BOSS_TAUNTS.length===12 && new Set(BOSS_TAUNTS).size===12);
 ok('fourth-wall lines are 100 unique in 10 categories', TUANTUAN_LINES.length===10 && TUANTUAN_LINES.flatMap(c=>c[1]).length===100 && new Set(TUANTUAN_LINES.flatMap(c=>c[1])).size===100);
 
+const gpity=createGame(4242); gpity.player.shards=99; gpity.player.pity=9; act(gpity,{type:'draw'});
+ok('pity guarantees SR+ on 10th draw and resets', gpity.lastDraw.guaranteed===true && ['SR','SSR','UR'].includes(gpity.lastCard.rarity) && gpity.player.pity===0);
+ok('skills carry icons and kind labels', JOBS.every(j=>j.skills.every(sk=>sk.icon && sk.kindLabel)));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

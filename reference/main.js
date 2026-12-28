@@ -32,7 +32,7 @@ function guideSay(catIdx, forceText) {
   state.guideLine = text;
   const bubble = $('guidebubble'); if (bubble) bubble.textContent = '团团：「' + text + '」';
   const meta = $('guidemeta'); if (meta) meta.textContent = `第四面墙已触发 ${state.guideUsed.size}/100 句 · 每句只说一次`;
-  sfx('guide');
+  sfx(Math.random()<0.35 ? 'meow' : 'guide');
 }
 function guideCheck(before) {
   const p = state.player, hour = new Date().getHours();
@@ -115,7 +115,10 @@ function renderHud() {
   const uniq = new Set(p.cards).size;
   $('build').innerHTML =
     `💎 碎片 <b>${p.shards}</b>（抽卡10/次，杀怪掉） · ✨ 技能点 <b>${p.skillPoints}</b><br>` +
-    `🍀 幸运 <b>${p.luck}</b>（越高越容易出SSR/UR） · 🃏 收集 <b>${uniq}/${CARD_POOL.length}</b>` +
+    `🍀 幸运 <b>${p.luck}</b>（越高越容易出SSR/UR） · 🃏 收集 <b>${uniq}/${CARD_POOL.length}</b><br>` +
+    `🌈 保底 <b>${p.pity}/10</b><span class="meter pity"><i style="width:${p.pity*10}%"></i></span> ` +
+    (p.pity>=9 ? `<b style="color:#ff8fab">下一抽必出 SR 或以上！</b>` : `还差 <b>${10-p.pity}</b> 抽必出 SR+`) +
+    `<br><span style="color:#8a8068">保底保的是稀有度（SR/SSR/UR），不是技能点：没出SR+时每抽保底+1，出SR+立刻清零；技能点照常按卡面给。</span>` +
     `<button id="drawbtn">🎰 抽卡 Draw (G) · 10💎</button>` +
     `<div class="alloc">` +
     [['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 移速/闪避'],['luck','🍀 幸运']]
@@ -124,7 +127,7 @@ function renderHud() {
   $('drawbtn').onclick = drawCard;
   document.querySelectorAll('[data-alloc]').forEach(b => b.onclick = () => { doAct({ type: 'allocate', stat: b.dataset.alloc }); sfx('pickup'); });
   $('skills').innerHTML = p.job.skills.map((sk, i) =>
-    `<button data-skill="${i}" ${p.cooldowns[i] ? 'disabled' : ''} title="${sk.desc}">${sk.emoji} ${sk.name} (${i + 1})${p.cooldowns[i] ? ' · CD ' + p.cooldowns[i] : ''}</button>`).join('');
+    `<button data-skill="${i}" class="skillbtn kind-${sk.kind}" ${p.cooldowns[i] ? 'disabled' : ''} title="${sk.desc}"><span class="skill-icon">${sk.icon}</span><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1}${p.cooldowns[i] ? ' · 冷却' + p.cooldowns[i] : ' · 就绪'}</small></span></button>`).join('');
   document.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => useSkill(+b.dataset.skill));
   const boss = state.enemies.find(e => e.kind === 'boss' && state.visible.has(e.x + ',' + e.y));
   $('bossbar').hidden = !boss;
@@ -279,7 +282,7 @@ function drawCard() {
     return;
   }
   const d = state.lastDraw, c = d.card;
-  sfx('card' + c.rarity);
+  sfx(d.guaranteed ? 'pity' : 'card' + c.rarity);
   burst(state.player.x, state.player.y, c.rarity === 'UR' ? '#ff3b6b' : '#f0c75e', 34);
   if (c.rarity==='UR' || c.rarity==='SSR') guideSay(6); else if (c.rarity==='N' && Math.random()<0.4) guideSay(5);
   const stars = {N:'★',R:'★★',SR:'★★★',SSR:'★★★★',UR:'★★★★★'}[c.rarity];
@@ -292,7 +295,9 @@ function drawCard() {
     `<div class="cardfeedback">🎉 抽到 <b>${c.rarity} · ${c.name}</b>${d.isNew?'（新卡）':'（重复卡，转化碎片 +'+d.dupBonus+'）'}<br>` +
     `· 属性变化：<span class="gain">${c.statLabel} +${c.amount}</span>，现在是 ${d.after}<br>` +
     `· 技能点：<span class="gain">+${c.points}</span>，当前共 <b>${d.skillPoints}</b> 点，可自由加点<br>` +
-    `· 收集进度：${d.collection}/48 · 保底进度：${d.pity}/10 · 剩余碎片：${d.shards}<br>` +
+    `· 收集进度：${d.collection}/48 · 剩余碎片：${d.shards}<br>` +
+    `· 保底：${d.guaranteed ? '<span class="gain">这一抽是保底触发，必出SR+，已清零重新累计</span>' : d.pity===0 ? '抽到SR+，保底已清零（0/10）' : `没出SR+，保底 ${d.pityBefore} → <b>${d.pity}/10</b>，还差 <b>${d.pityLeft}</b> 抽必出SR+`}<br>` +
+    `<span style="color:#8a8068">保底加的是稀有度下限，不额外加技能点；技能点只看卡面 +${c.points}。</span><br>` +
     `· 团团建议：${d.suggestion}` +
     `<div class="alloc">${[['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']].map(([k,label])=>`<button data-cardalloc="${k}">${label} +1</button>`).join('')}</div></div>` +
     `<button onclick="document.getElementById('cardmodal').hidden=true">收下，继续冒险</button>`;
@@ -300,7 +305,7 @@ function drawCard() {
   document.querySelectorAll('[data-cardalloc]').forEach(b => b.onclick = () => {
     const pts = state.player.skillPoints;
     doAct({ type:'allocate', stat:b.dataset.cardalloc });
-    if (state.player.skillPoints < pts) { sfx('pickup'); b.textContent += ' ✓'; b.disabled = true; }
+    if (state.player.skillPoints < pts) { sfx('allocate'); b.textContent += ' ✓'; b.disabled = true; }
   });
   renderHud();
 }
@@ -312,7 +317,7 @@ function useSkill(i) {
     const sk = state.player.job.skills[i];
     burst(state.player.x, state.player.y, '#b8a6ff', 22);
     floater(state.player.x, state.player.y, `${sk.emoji} ${sk.name}`, '#b8a6ff');
-    sfx(sk.kind === 'heal' ? 'potion' : 'hit');
+    sfx(sk.kind === 'freedraw' ? 'cardSR' : 'skill-' + sk.kind);
     if (sk.kind === 'freedraw' && state.lastCard) { /* card logged */ }
     feedback(before);
   }
@@ -328,7 +333,7 @@ function showJobConfirm() {
     `<span class="tag">你抽到的职业</span><h2>${j.emoji} ${j.name}</h2><p>${j.en} · ${j.desc}</p>` +
     stats.map(([label,v])=>`<div class="stat"><span>${label}</span><span class="bar"><i style="width:${Math.max(4,Math.min(100,v*10))}%"></i></span><b>${v}</b></div>`).join('') +
     `<div class="skill"><b>普攻</b> · 撞向敌人攻击，弹道是${{ 'night-snack':'旋转面碗','slacker':'甩出去的咸鱼','all-nighter':'抛物线月亮','big-eater':'旋转饭碗','off-banner':'旋转卡牌','stubborn':'嘴炮气泡','lying-flat':'飞枕头'}[j.id]}。Space闪避翻滚，F开宝箱。</div>` +
-    j.skills.map((sk,i)=>`<div class="skill"><b>技能${i+1} ${sk.emoji} ${sk.name}</b>（冷却${sk.cd}回合）· ${sk.desc}</div>`).join('') +
+    j.skills.map((sk,i)=>`<div class="skill"><span class="skill-icon kind-${sk.kind}">${sk.icon}</span> <b>技能${i+1} ${sk.name}</b>（${sk.kindLabel} · 冷却${sk.cd}回合）· ${sk.desc}</div>`).join('') +
     `<p>团团蹲在入口边：「看清啦？三十层在下面等你，别一上来就死给我看。」</p>` +
     `<button class="confirmbtn" id="jobconfirm">我已知晓，开始冒险</button>`;
   const pc = $('jobportrait').getContext('2d'); pc.imageSmoothingEnabled=false;

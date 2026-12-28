@@ -111,6 +111,8 @@ const JOB_SKILLS = {
   {name:'不想动了',emoji:'🐌',cd:12,kind:'buff',stat:'def',power:3,turns:8,desc:'谁也别想让我动，防御+3持续8回合'}],
 };
 for (const j of JOBS) j.skills = JOB_SKILLS[j.id];
+const SKILL_KIND_LABEL = {heal:'治疗',blast:'范围',snipe:'单体',buff:'增益',luck:'幸运',freedraw:'抽卡'};
+for (const j of JOBS) for (const sk of j.skills) { sk.icon = sk.emoji; sk.kindLabel = SKILL_KIND_LABEL[sk.kind] || sk.kind; }
 
 function genFloor(rng, floor) {
   const grid = Array.from({ length: H }, () => Array(W).fill(T.WALL));
@@ -427,10 +429,13 @@ export function act(state, action) {
   if (action.type === 'draw') {
     if (p.shards < 10) { log(state, 'Not enough shards to draw (need 10). Kill monsters to earn shards.'); return false; }
     p.shards -= 10;
+    const pityBefore = p.pity;
+    const guaranteed = pityBefore >= 9; // 第10抽保底：必出 SR 或以上
     const luckBoost = 1 + Math.max(-5, p.luck) * 0.16 + (p.job && p.job.pity ? p.pity * 0.25 : 0);
-    const weights = Object.entries(RARITY).map(([r, v]) =>
+    let weights = Object.entries(RARITY).map(([r, v]) =>
       [r, v.weight * (r === 'SSR' || r === 'UR' ? Math.max(0.2, luckBoost) : r === 'SR' ? Math.max(0.4, 1 + (luckBoost - 1) / 2) : 1)]);
-    let roll = state.rng() * weights.reduce((a, [, w]) => a + w, 0), rarity = 'N';
+    if (guaranteed) weights = weights.filter(([r]) => ['SR','SSR','UR'].includes(r));
+    let roll = state.rng() * weights.reduce((a, [, w]) => a + w, 0), rarity = guaranteed ? 'SR' : 'N';
     for (const [r, w] of weights) { if ((roll -= w) <= 0) { rarity = r; break; } }
     const pool = CARD_POOL.filter(c => c.rarity === rarity);
     const card = pool[Math.floor(state.rng() * pool.length)];
@@ -443,9 +448,10 @@ export function act(state, action) {
     let dupBonus = 0;
     if (!isNew) { dupBonus = 3; p.shards += dupBonus; }
     p.cards.push(card.id); p.skillPoints += card.points; state.lastCard = card;
-    p.pity = (rarity === 'SSR' || rarity === 'UR') ? 0 : p.pity + 1;
+    p.pity = (rarity === 'SR' || rarity === 'SSR' || rarity === 'UR') ? 0 : p.pity + 1;
     state.lastDraw = { card, isNew, dupBonus, before, after,
-      collection: new Set(p.cards).size, pity: p.pity, skillPoints: p.skillPoints, shards: p.shards,
+      collection: new Set(p.cards).size, pity: p.pity, pityBefore, guaranteed,
+      pityLeft: Math.max(0, 10 - p.pity), skillPoints: p.skillPoints, shards: p.shards,
       suggestion: card.points>=5 ? '点数多，先加攻击或幸运' : p.hp < p.maxHp*0.4 ? '血量偏低，建议先加生命' : '先补最弱属性，或攒着等Boss层' };
     log(state, `Drew [${rarity}] ${card.emoji} ${card.name} (${card.en}) — ${card.effectText}，+${card.points} skill points!`);
     return true;

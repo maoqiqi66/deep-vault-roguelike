@@ -92,3 +92,15 @@ input{background:#1a1626;color:#f0c75e;border:1px solid #5a4a8a;border-radius:8p
 @media(max-width:900px){.jobconfirm .portrait{float:none;display:block;margin:0 auto 12px}.cardfeedback .alloc{grid-template-columns:1fr 1fr}}
 #overlay{position:fixed;inset:0;z-index:30;overflow-y:auto;padding:18px 12px;align-items:flex-start}
 #overlay-card{margin:auto;max-width:min(680px,94vw);max-height:calc(100vh - 36px);overflow-y:auto}
+
+.meter.pity i{background:linear-gradient(90deg,#ff3b6b,#f0c75e)}
+.skillbtn{display:flex;align-items:center;gap:10px;text-align:left}
+.skill-icon{display:inline-grid;place-items:center;width:38px;height:38px;flex:0 0 38px;font-size:21px;border-radius:11px;border:1px solid #f0c75e88;background:radial-gradient(circle at 35% 30%,#4a3578,#17122e 75%);box-shadow:inset 0 1px 0 #ffffff33,0 2px 8px #0008}
+.skill-icon.kind-heal,.skillbtn.kind-heal .skill-icon{background:radial-gradient(circle at 35% 30%,#14532d,#0a1f14 75%);border-color:#7ee08a}
+.skill-icon.kind-blast,.skillbtn.kind-blast .skill-icon{background:radial-gradient(circle at 35% 30%,#7f1d1d,#240a0a 75%);border-color:#ff8fab}
+.skill-icon.kind-snipe,.skillbtn.kind-snipe .skill-icon{background:radial-gradient(circle at 35% 30%,#713f12,#241603 75%);border-color:#f0c75e}
+.skill-icon.kind-buff,.skillbtn.kind-buff .skill-icon{background:radial-gradient(circle at 35% 30%,#1e3a5f,#0a1626 75%);border-color:#8ecae6}
+.skill-icon.kind-luck,.skillbtn.kind-luck .skill-icon{background:radial-gradient(circle at 35% 30%,#713f12,#241603 75%);border-color:#ffd166}
+.skill-icon.kind-freedraw,.skillbtn.kind-freedraw .skill-icon{background:radial-gradient(circle at 35% 30%,#581c47,#200812 75%);border-color:#ff8fab}
+.skill-main{display:flex;flex-direction:column;line-height:1.35}
+.skill-main small{color:#b8ae94;font-size:11.5px}

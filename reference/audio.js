@@ -37,6 +37,15 @@ export function sfx(name) {
     case 'cardSSR': [523,659,784,1046].forEach((f,i)=>tone(f,0.16,'square',0.055,0,i*0.09)); break;
     case 'cardUR': [523,659,784,1046,1318,1568].forEach((f,i)=>tone(f,0.2,'square',0.06,0,i*0.1)); break;
     case 'guide': tone(1046,0.09,'sine',0.035); tone(1318,0.1,'sine',0.03,0,0.07); break;
+    case 'allocate': tone(740,0.09,'triangle',0.05,220); tone(1108,0.1,'triangle',0.04,0,0.06); break;
+    case 'pity': [392,523,659,784,1046].forEach((f,i)=>tone(f,0.16,'triangle',0.06,0,i*0.08)); break;
+    case 'skill-heal': tone(520,0.22,'sine',0.06,380); tone(780,0.18,'sine',0.04,0,0.1); break;
+    case 'skill-blast': tone(180,0.22,'sawtooth',0.08,-110); tone(90,0.28,'triangle',0.07,-40,0.03); break;
+    case 'skill-snipe': tone(1200,0.14,'square',0.05,-800); break;
+    case 'skill-buff': [440,554,659].forEach((f,i)=>tone(f,0.13,'triangle',0.05,0,i*0.07)); break;
+    case 'skill-luck': [784,988,1175,1568].forEach((f,i)=>tone(f,0.12,'sine',0.05,0,i*0.06)); break;
+    case 'meow': tone(720,0.16,'sine',0.055,260); tone(980,0.14,'sine',0.045,-320,0.13); break;
+    case 'dodge2': tone(500,0.12,'sine',0.04,500); break;
     case 'win': [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.22, 'square', 0.06, 0, i * 0.13)); break;
   }
 }

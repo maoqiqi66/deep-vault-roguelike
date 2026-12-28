@@ -17,7 +17,7 @@ Node >=18 (tests, via package.json type=module) and any modern browser
 (Canvas + ES modules). No dependencies, no build step.
 
 ## Test
-`node tests/test.mjs` — 49 executable acceptance checks (determinism,
+`node tests/test.mjs` — 51 executable acceptance checks (determinism,
 connectivity, combat, FOV, loot, boss, death), exit code 0 = all pass.
 
 ## Layout
