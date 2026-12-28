@@ -1,6 +1,6 @@
 import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState } from './core.js';
 import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif, jobSpritesReady, onJobSpritesReady } from './sprites.js';
-const BUILD = 'v2026.12.28-2035'; // visible build tag: if this is not on the start screen, it is a cached old page
+const BUILD = 'v2026.12.28-2040'; // visible build tag: if this is not on the start screen, it is a cached old page
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
@@ -14,16 +14,26 @@ cv.width = 24 * TS * RENDER_SCALE; cv.height = 16 * TS * RENDER_SCALE;
 const VIEW_W = 24, VIEW_H = 16; let camX = 0, camY = 0;
 // Only paint while the canvas is actually on screen and the tab is visible;
 // scrolling the panels below no longer fights a 60fps full-canvas repaint.
-let stageVisible = true, rafPending = false, lastFrameAt = 0, frameTimer = 0;
-// Full-map repaint is the expensive part on phones: cap it. Busy moments
-// (moving / effects) get ~45fps, idle breathing/torch ~20fps on mobile.
-function frameInterval() {
-  const busy = anim || particles.length || floaters.length || projectiles.length ||
-    hitFx.length || shake > 0 || pathQueue.length;
-  return RENDER_SCALE < 1 ? (busy ? 22 : 50) : (busy ? 16 : 33);
+let stageVisible = true, rafPending = false, lastFrameAt = 0, frameTimer = 0, idleTimer = 0;
+// A modal (job draw / confirm / card) must own the screen alone: painting
+// the map behind it every frame is what tore the slot screen into
+// horizontal bands on the owner's phone.
+function modalOpen() {
+  const o = document.getElementById('overlay'), c = document.getElementById('cardmodal');
+  return !!((o && !o.hidden) || (c && !c.hidden));
 }
+function isBusy(now) {
+  return !!((anim && now - anim.t0 < anim.dur + 40) || particles.length || floaters.length ||
+    projectiles.length || hitFx.length || ash.length || fxRings.length || afterimages.length ||
+    shake > 0 || pathQueue.length || (lunge && now - lunge.t0 < 260) || now - playerHitAt < 180);
+}
+// Full-map repaint is the expensive part on phones. Busy moments get
+// ~45fps; idle does NOT repaint continuously (that fought scrolling and
+// made walking stutter) — one slow tick a second keeps torch/bob alive.
+function frameInterval() { return RENDER_SCALE < 1 ? 22 : 16; }
 function queueDraw() {
-  if (rafPending || frameTimer || !stageVisible || document.hidden) return;
+  if (rafPending || frameTimer || !stageVisible || document.hidden || modalOpen()) return;
+  clearTimeout(idleTimer); idleTimer = 0;
   const wait = Math.max(0, frameInterval() - (performance.now() - lastFrameAt));
   const go = () => { frameTimer = 0; rafPending = true;
     requestAnimationFrame(now => { rafPending = false; lastFrameAt = now; draw(now); }); };
@@ -44,6 +54,9 @@ const hud = $('hud'), logEl = $('log'), seedInput = $('seed'), equipEl = $('equi
 const overlay = $('overlay'), overlayCard = $('overlay-card');
 let state, facing = 1, anim = null, particles = [], floaters = [], ash = [], shake = 0, pathQueue = [], projectiles = [], afterimages = [], confirmed = false, guideTimer = 0;
 let hitFx = [], fxRings = [], playerHitAt = 0, lunge = null;
+const ENEMY_CN = { rat:'洞穴老鼠怪', goblin:'哥布林怪', skeleton:'骷髅怪', archer:'暗弓手怪',
+  orc:'兽人怪', wraith:'幽灵怪', boss:'守卫Boss', cerberus:'地狱三头犬', demon:'恶魔管家', tuantuan:'团团' };
+let chaseWarnedFloor = 0;
 let roomCacheFor = null, roomOfCache = new Map(), torchGrad = null, torchKey = '';
 
 // Floor themes (presentation only): [wallTop, wallFace, floorA, floorB, dim]
@@ -163,7 +176,7 @@ function doAct(a, btn) {
   const consumed = act(state, a);
   if (a.type === 'move' && a.dx) facing = a.dx;
   if (consumed) {
-    anim = { t0: performance.now(), dur: 130, from: before.pos };
+    anim = { t0: performance.now(), dur: 105, from: before.pos };
     if (a.type === 'move' && state.player.hp >= before.hp) sfx('step');
     feedback(before); guideCheck(before);
     if (state.floor > before.floor) { saveGame(); actionSay('descend'); }
@@ -171,6 +184,11 @@ function doAct(a, btn) {
     else if (a.type === 'potion') actionSay('potion');
     const nearChest = state.items.find(it => it.type === 'chest' && Math.abs(it.x - state.player.x) + Math.abs(it.y - state.player.y) <= 2);
     if (nearChest && state.turn - lastChestHintTurn > 6) { lastChestHintTurn = state.turn; actionSay('chest'); }
+    // First chaser each floor: name it plainly so it never reads as a pet.
+    const chaser = state.enemies.find(e => e.awake &&
+      Math.abs(e.x - state.player.x) + Math.abs(e.y - state.player.y) <= 3);
+    if (chaser && chaseWarnedFloor !== state.floor) { chaseWarnedFloor = state.floor;
+      guideSay(null, `身后跟过来的是${ENEMY_CN[chaser.bossType || chaser.kind] || chaser.name}，它醒了就会每回合朝你走一格追你，贴脸就咬。撞向它就能打，别让它一直跟着。`); }
   }
   renderHud();
 }
@@ -231,6 +249,11 @@ function updateActionButtons() {
   setLocked($('chest'), st.chest, `🎁 开宝箱 (F)${st.chest.enabled ? '' : ' · 附近没有'}`);
 }
 
+// Panel signatures: rebuilding every panel's innerHTML + skill icons +
+// route + log on EVERY step was the walking stutter on phones. Only the
+// chips / action buttons update per turn; heavy panels rebuild on change.
+let hudSig = {};
+function sigChanged(key, sig) { if (hudSig[key] === sig) return false; hudSig[key] = sig; return true; }
 function renderHud() {
   const p = state.player, hpPct = Math.max(0, p.hp / p.maxHp * 100), xpPct = p.xp / (p.level * 20) * 100;
   hud.innerHTML =
@@ -240,13 +263,16 @@ function renderHud() {
     `<span class="chip">🪙 <b>${p.gold}</b></span><span class="chip">🧪 <b>${p.potions}</b></span>` +
     `<span class="chip">⚔️ Kills <b>${p.kills}</b></span><span class="chip">💎 <b>${p.shards}</b></span><span class="chip">🍀 <b>${p.luck}</b></span><span class="chip">✨ <b>${p.skillPoints}</b></span><span class="chip">🎲 Seed <b>${state.seed}</b></span>` +
     `<span class="chip">⏱️ Turn <b>${state.turn}</b></span><br>` + statChips();
-  equipEl.innerHTML =
+  if (sigChanged('equip', p.weapon.name + p.weapon.atk + p.armor.name + p.armor.def)) equipEl.innerHTML =
     `🗡️ <b>${p.weapon.name}</b> · ATK +${p.weapon.atk}<br>` +
     `🛡️ <b>${p.armor.name}</b> · DEF +${p.armor.def}<br>` +
     `<span style="color:#8a8068">Better gear auto-equips on pickup; weaker finds are discarded and noted in the chronicle.</span>`;
-  $('job').innerHTML = `${p.job.emoji} <b>${p.job.name}</b> · ${p.job.en}<br><span style="color:#8a8068">${p.job.desc}</span><br>普攻：<b>${p.job.attack.name}</b> · ${p.job.attack.desc}`;
+  if (sigChanged('job', p.job.id)) $('job').innerHTML = `${p.job.emoji} <b>${p.job.name}</b> · ${p.job.en}<br><span style="color:#8a8068">${p.job.desc}</span><br>普攻：<b>${p.job.attack.name}</b> · ${p.job.attack.desc}`;
   const uniq = new Set(p.cards).size;
-  $('build').innerHTML =
+  const totalsNow = totalStats(state);
+  const buildSig = [p.shards, p.skillPoints, p.luck, p.pity, uniq, p.cards.length,
+    totalsNow.atk, totalsNow.def, totalsNow.hp, totalsNow.crit, totalsNow.speed, totalsNow.luck].join('|');
+  if (sigChanged('build', buildSig)) { $('build').innerHTML =
     `💎 碎片 <b>${p.shards}</b>（抽卡10/次，杀怪掉） · ✨ 技能点 <b>${p.skillPoints}</b><br>` +
     `🍀 幸运 <b>${p.luck}</b>（越高越容易出SSR/UR） · 🃏 收集 <b>${uniq}/${CARD_POOL.length}</b><br>` +
     `🌈 保底 <b>${p.pity}/10</b><span class="meter pity"><i style="width:${p.pity*10}%"></i></span> ` +
@@ -262,22 +288,28 @@ function renderHud() {
     doAct({ type: 'allocate', stat: b.dataset.alloc }); sfx('allocate');
     if (state.lastAlloc) floater(state.player.x, state.player.y, `${state.lastAlloc.label} ${state.lastAlloc.totalBefore}→${state.lastAlloc.totalAfter}`, '#7ee08a');
   });
+  }
   const skillStates = actionState(state).skills;
-  $('skills').innerHTML = p.job.skills.map((sk, i) => {
+  const skillSig = p.job.id + '|' + p.cooldowns.join(',') + '|' + skillStates.map(s => s.enabled ? 1 : 0).join('');
+  if (sigChanged('skills', skillSig)) { $('skills').innerHTML = p.job.skills.map((sk, i) => {
     const st = skillStates[i];
     const why = st.enabled ? '就绪' : p.cooldowns[i] ? `冷却${p.cooldowns[i]}回合`
       : sk.kind === 'heal' ? '满血不用' : '附近没怪';
     return `<button type="button" data-skill="${i}" class="skillbtn kind-${sk.kind}${st.enabled ? '' : ' locked'}" aria-disabled="${!st.enabled}" title="${st.enabled ? sk.desc : st.reason}"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1} · ${why}</small></span></button>`;
   }).join('');
-  document.querySelectorAll('[data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
+  document.querySelectorAll('#skills [data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
   document.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => useSkill(+b.dataset.skill));
+  }
   const boss = state.enemies.find(e => e.kind === 'boss' && state.visible.has(e.x + ',' + e.y));
   $('bossbar').hidden = !boss;
   if (boss) { $('bossfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
     $('bossbar').firstChild.textContent = '👑 ' + boss.name + ' '; }
-  renderRoute(); drawMinimap(); drawGuideCat(); updateActionButtons();
-  logEl.innerHTML = state.log.slice(-14).map(m => `<div>${m}</div>`).join('');
-  logEl.scrollTop = logEl.scrollHeight;
+  if (sigChanged('route', state.floor + '|' + state.currentRoom + '|' + state.visitedRooms.length + '|' + state.memory.length)) renderRoute();
+  drawMinimap(); drawGuideCat(); updateActionButtons();
+  if (sigChanged('log', state.log.length + '|' + (state.log[state.log.length - 1] || ''))) {
+    logEl.innerHTML = state.log.slice(-14).map(m => `<div>${m}</div>`).join('');
+    logEl.scrollTop = logEl.scrollHeight;
+  }
   if (state.over) {
     if (!deathCounted) { deathCounted = true;
       if (state.won) store.del('deepvault-save');
@@ -292,6 +324,7 @@ function renderHud() {
          <button onclick="document.getElementById('new').click()">↻ Retry same seed</button>
          <button onclick="document.getElementById('random').click()">🎲 New seed</button>`;
   } else if (confirmed) overlay.hidden = true;
+  queueDraw();
 }
 
 function draw(now) {
@@ -451,6 +484,16 @@ function draw(now) {
       ctx.fillStyle = '#ff5c4d'; ctx.fillText('!', ex + TS - 7, ey + 12 + Math.sin(now / 220) * 2); }
     else if (!e.awake) { ctx.fillStyle = 'rgba(184,166,255,.85)';
       ctx.fillText('z', ex + TS - 8, ey + 11 + Math.sin(now / 600 + e.x) * 2); }
+    // Name tag on nearby awake monsters: the thing trailing the player is
+    // a chasing monster (rat etc.), not a pet — say so on the map itself.
+    if (e.awake && Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 4) {
+      const label = ENEMY_CN[e.bossType || e.kind] || e.name;
+      ctx.font = `700 ${TS * .30}px monospace`;
+      const tw = ctx.measureText(label).width + 8;
+      ctx.fillStyle = 'rgba(20,10,14,.82)';
+      ctx.fillRect(ex + TS / 2 - tw / 2, ey - TS * .42, tw, TS * .36);
+      ctx.fillStyle = '#fda4af'; ctx.fillText(label, ex + TS / 2, ey - TS * .15);
+    }
     if (e.hp < e.maxHp) {
       const bw = TS - 4, pct = Math.max(0, e.hp / e.maxHp);
       ctx.fillStyle = '#120f18'; ctx.fillRect(ex + 1, ey + TS - 6, bw + 2, 6);
@@ -522,28 +565,41 @@ function draw(now) {
     if (state.enemies.some(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 1)) pathQueue = [];
     else doAct({ type: 'move', dx: step[0], dy: step[1] });
   }
-  queueDraw();
+  if (isBusy(now)) queueDraw();
+  else if (!idleTimer && !modalOpen()) idleTimer = setTimeout(() => { idleTimer = 0; queueDraw(); }, 900);
 }
 
+let minimapBase = null, minimapKey = '';
 function drawMinimap() {
   const mm = $('minimap'); if (!mm) return; const c = mm.getContext('2d');
   const sx = mm.width / W, sy = mm.height / H;
-  c.fillStyle = '#050408'; c.fillRect(0,0,mm.width,mm.height);
-  for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
-    const k=x+','+y; if (!state.explored.has(k)) continue;
-    c.fillStyle = state.grid[y][x]===T.WALL ? '#352f45' : state.visible.has(k) ? '#8a8068' : '#4a4238';
-    if (state.grid[y][x]===T.STAIRS) c.fillStyle='#f0c75e';
-    c.fillRect(x*sx,y*sy,Math.ceil(sx),Math.ceil(sy));
+  // Base layer (explored tiles) cached; per step only blit + player dot.
+  const key = state.floor + '|' + state.explored.size + '|' +
+    state.items.filter(i => i.type === 'chest').length + '|' +
+    state.enemies.some(e => e.kind === 'boss' && state.explored.has(e.x + ',' + e.y));
+  if (key !== minimapKey) { minimapKey = key;
+    minimapBase = document.createElement('canvas');
+    minimapBase.width = mm.width; minimapBase.height = mm.height;
+    const b = minimapBase.getContext('2d');
+    b.fillStyle = '#050408'; b.fillRect(0,0,mm.width,mm.height);
+    for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+      const k=x+','+y; if (!state.explored.has(k)) continue;
+      b.fillStyle = state.grid[y][x]===T.WALL ? '#352f45' : state.visible.has(k) ? '#8a8068' : '#4a4238';
+      if (state.grid[y][x]===T.STAIRS) b.fillStyle='#f0c75e';
+      b.fillRect(x*sx,y*sy,Math.ceil(sx),Math.ceil(sy));
+    }
+    for (const it of state.items) if (it.type==='chest' && state.explored.has(it.x+','+it.y)) { b.fillStyle='#ffb347'; b.fillRect(it.x*sx-1,it.y*sy-1,4,4); }
+    for (const e of state.enemies) if (e.kind==='boss' && state.explored.has(e.x+','+e.y)) { b.fillStyle='#ff3b6b'; b.fillRect(e.x*sx-2,e.y*sy-2,6,6); }
   }
-  for (const it of state.items) if (it.type==='chest' && state.explored.has(it.x+','+it.y)) { c.fillStyle='#ffb347'; c.fillRect(it.x*sx-1,it.y*sy-1,4,4); }
-  for (const e of state.enemies) if (e.kind==='boss' && state.explored.has(e.x+','+e.y)) { c.fillStyle='#ff3b6b'; c.fillRect(e.x*sx-2,e.y*sy-2,6,6); }
+  c.drawImage(minimapBase, 0, 0);
   c.fillStyle='#7ee08a'; c.beginPath(); c.arc(state.player.x*sx+sx/2,state.player.y*sy+sy/2,3.4,0,7); c.fill();
 }
+let guideCatDrawn = false;
 function drawGuideCat() {
+  if (guideCatDrawn) return; guideCatDrawn = true;
   const gc = $('guidecat'); if (!gc) return; const c = gc.getContext('2d');
   c.clearRect(0,0,72,72); c.imageSmoothingEnabled=false;
-  const bob = Math.sin(performance.now()/520)*2;
-  c.drawImage(spriteCanvas('guidecat'), 6, 4+bob, 60, 60);
+  c.drawImage(spriteCanvas('guidecat'), 6, 4, 60, 60);
 }
 function drawCard() {
   if (!confirmed) return;
@@ -575,7 +631,7 @@ function drawCard() {
     `<button type="button" class="closebtn" id="cardclose">收下，继续冒险</button>`;
   const modal = $('cardmodal'); modal.hidden = false; modal.scrollTop = 0;
   try { drawCardArt($('cardart'), c); } catch (e) { /* card text still shows */ }
-  $('cardclose').onclick = () => { modal.hidden = true; };
+  $('cardclose').onclick = () => { modal.hidden = true; queueDraw(); };
   const bindCardAlloc = () => document.querySelectorAll('[data-cardalloc]').forEach(b => b.onclick = () => {
     const st = actionState(state).allocate;
     if (!st.enabled) { sfx('denied'); guideSay(null, '技能点用完啦。再抽一张卡，或者打怪攒碎片。');
@@ -647,6 +703,7 @@ function resumeSave(save) {
   state.memory = save.memory || [];
   state.player.hp = Math.min(sp.hp, state.player.maxHp);
   particles = []; floaters = []; pathQueue = []; anim = null; afterimages = []; deathCounted = false;
+  hudSig = {}; minimapKey = ''; chaseWarnedFloor = 0; prevTotals = null;
   confirmed = true; overlay.hidden = true; overlayCard.className = '';
   renderHud();
   guideSay(null, `存档点读好啦，第${save.floor}层。别再死给我看，尾巴勾人很累的。`);
@@ -708,14 +765,14 @@ async function drawJobAnimation() {
     `<canvas class="slotcat" id="slotcat" width="192" height="192"></canvas>` +
     `<div class="slotname" id="slotname">？？？</div><p id="slothint">抽取中，别眨眼。</p>`;
   const pc = $('slotcat').getContext('2d'); pc.imageSmoothingEnabled = false;
-  let step = 0; const total = 16;
+  let step = 0; const total = 12;
   const tick = () => {
     const j = step >= total ? state.player.job : JOBS[Math.floor(Math.random() * JOBS.length)];
     slotJobId = j.id; drawJobPortrait($('slotcat'), j.id);
     $('slotname').textContent = step >= total ? `${j.emoji} ${j.name}` : `${j.emoji} ${j.name}？`;
-    sfx('guide');
+    if (step % 2 === 0) sfx('guide');
     if (step++ >= total) { jobDrawing = false; sfx('cardSSR'); setTimeout(showJobConfirm, 420); return; }
-    setTimeout(tick, 70 + step * step * 1.15);
+    setTimeout(tick, 95 + step * step * 1.7);
   };
   tick();
 }
@@ -746,6 +803,7 @@ function showJobConfirm() {
 function newRun(seed) {
   state = createGame(seed); seedInput.value = seed;
   particles = []; floaters = []; pathQueue = []; anim = null; facing = 1; confirmed = false; afterimages = []; deathCounted = false;
+  hudSig = {}; minimapKey = ''; chaseWarnedFloor = 0; prevTotals = null;
   renderHud(); showStartScreen();
 }
 function readSeed() {

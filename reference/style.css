@@ -231,3 +231,23 @@ body.scrolling button:after{display:none}
  .panel{box-shadow:none}
  canvas{box-shadow:none}
 }
+
+/* --- 2040: slot-screen tearing + walking stutter fix ---
+   The job-draw overlay was translucent over a map canvas that kept
+   repainting behind it; mobile GPUs tore that stack into horizontal
+   bands (owner screenshots 20:18). Overlay is now fully opaque, the
+   map pauses while any modal is open (main.js modalOpen), and phones
+   drop shadows / shine sweeps / pop animations that force repaints. */
+#overlay{background:#09080d}
+#cardmodal{background:rgba(5,4,8,.92)}
+#overlay-card{contain:layout paint}
+@media(max-width:900px){
+ #overlay-card,#cardbox,.panel,button,#attackbtn,.gcard,.chip{box-shadow:none!important}
+ button{transition:none}
+ button:after{display:none}
+ #cardbox{animation:none}
+ .gcard.SSR:after,.gcard.UR:after{animation:none;background:none}
+ .meter i,#bossfill{transition:none}
+ h1{text-shadow:none}
+ canvas{box-shadow:none}
+}
