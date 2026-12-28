@@ -275,3 +275,26 @@ canvas#game{transform:none}
  #guidecat,.startscreen .startcat,.startscreen .slotcat,.jobconfirm .portrait{background:#1a1626}
  .skill-icon,.skill-icon-canvas{background:#1a1626}
 }
+
+/* --- 2110: phone centering + click-flash / fps fix (owner 20:33) ---
+   Start/job/card pages sat at the very top of the phone screen because
+   the in-flow screen had no viewport height to centre in. The screen
+   state now owns the full dynamic viewport and centres its card with
+   auto margins (still scrolls cleanly when the card is taller than
+   the screen, e.g. job confirm / card feedback on small phones).
+   Click flash: the button shine sweep + hover filter + the
+   body.scrolling class toggle each forced a full-page repaint on tap;
+   all three are gone. Panels get layout containment so a HUD update
+   cannot reflow the whole long page. */
+html{background:#09080d}
+body.screen-open{min-height:100dvh;display:flex;flex-direction:column}
+body.screen-open #overlay,body.screen-open #cardmodal{width:100%;margin-block:auto}
+#overlay-card{width:min(680px,100%)}
+#cardbox{width:min(560px,100%)}
+button:after{display:none}
+@media(hover:none){button:hover{filter:none}button{transition:none}}
+.panel{contain:layout style}
+#hud{contain:layout style}
+body.scrolling *,body.scrolling *:before,body.scrolling *:after{animation-play-state:running!important}
+body.scrolling .panel,body.scrolling button,body.scrolling canvas{box-shadow:inherit}
+.startscreen .startcat,.startscreen .slotcat{display:block;margin:0 auto}

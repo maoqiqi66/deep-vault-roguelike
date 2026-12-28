@@ -1,6 +1,6 @@
 import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState } from './core.js';
 import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif, jobSpritesReady, onJobSpritesReady } from './sprites.js';
-const BUILD = 'v2026.12.28-2055'; // visible build tag: if this is not on the start screen, it is a cached old page
+const BUILD = 'v2026.12.28-2110'; // visible build tag: if this is not on the start screen, it is a cached old page
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
@@ -30,14 +30,11 @@ function isBusy(now) {
 // Full-map repaint is the expensive part on phones. Busy moments get
 // ~45fps; idle does NOT repaint continuously (that fought scrolling and
 // made walking stutter) — one slow tick a second keeps torch/bob alive.
-function frameInterval() { return RENDER_SCALE < 1 ? 22 : 16; }
 function queueDraw() {
-  if (rafPending || frameTimer || !stageVisible || document.hidden || modalOpen()) return;
+  if (rafPending || !stageVisible || document.hidden || modalOpen()) return;
   clearTimeout(idleTimer); idleTimer = 0;
-  const wait = Math.max(0, frameInterval() - (performance.now() - lastFrameAt));
-  const go = () => { frameTimer = 0; rafPending = true;
-    requestAnimationFrame(now => { rafPending = false; lastFrameAt = now; draw(now); }); };
-  if (wait > 4) frameTimer = setTimeout(go, wait); else go();
+  rafPending = true;
+  requestAnimationFrame(now => { rafPending = false; lastFrameAt = now; draw(now); });
 }
 if ('IntersectionObserver' in window) new IntersectionObserver(es => {
   stageVisible = es[0].isIntersecting; if (stageVisible) queueDraw();
@@ -45,19 +42,21 @@ if ('IntersectionObserver' in window) new IntersectionObserver(es => {
 document.addEventListener('visibilitychange', queueDraw);
 // While the page itself is scrolling, drop decorative effects that force
 // repaint (shadows, shine, blur) so tiles rasterise cleanly.
-let scrollTimer = 0;
-addEventListener('scroll', () => { document.body.classList.add('scrolling');
-  clearTimeout(scrollTimer); scrollTimer = setTimeout(() =>
-    document.body.classList.remove('scrolling'), 160); }, { passive: true });
+// No body.scrolling class: toggling it on scroll start/end forced a
+// full-page repaint (the click/scroll flash). Decorative effects are
+// already off on phones via the max-width media queries.
 const $ = id => document.getElementById(id);
 const hud = $('hud'), logEl = $('log'), seedInput = $('seed'), equipEl = $('equip');
 const overlay = $('overlay'), overlayCard = $('overlay-card');
 // Start/job/card screens replace the game page instead of floating over
 // it (fixed overlay + canvas tore into bands on the owner's phone).
+let screenWasOpen = false, savedScrollY = 0;
 function syncScreenOpen() {
   const open = modalOpen();
   document.body.classList.toggle('screen-open', open);
-  if (open) scrollTo(0, 0); else queueDraw();
+  if (open && !screenWasOpen) { savedScrollY = scrollY; scrollTo(0, 0); }
+  else if (!open && screenWasOpen) { scrollTo(0, savedScrollY); queueDraw(); }
+  screenWasOpen = open;
 }
 new MutationObserver(syncScreenOpen).observe(overlay, { attributes: true, attributeFilter: ['hidden'] });
 new MutationObserver(syncScreenOpen).observe($('cardmodal'), { attributes: true, attributeFilter: ['hidden'] });
@@ -244,7 +243,7 @@ function setLocked(el, st, label) {
   el.classList.toggle('locked', !st.enabled);
   el.setAttribute('aria-disabled', String(!st.enabled));
   el.title = st.enabled ? '' : st.reason;
-  if (label) el.innerHTML = label;
+  if (label && el._label !== label) { el._label = label; el.innerHTML = label; }
 }
 function updateActionButtons() {
   const p = state.player, st = actionState(state);
@@ -337,7 +336,10 @@ function renderHud() {
   queueDraw();
 }
 
+let prevDrawAt = 0;
 function draw(now) {
+  const dt = prevDrawAt ? Math.min(2.5, Math.max(.4, (now - prevDrawAt) / 16.7)) : 1;
+  prevDrawAt = now;
   ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
   const p = state.player, [wallTop, wallFace, floorA, floorB, dim] = theme();
   const t = anim ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
@@ -349,7 +351,7 @@ function draw(now) {
   camX = Math.max(0, Math.min(W - VIEW_W, p.x - VIEW_W / 2));
   camY = Math.max(0, Math.min(H - VIEW_H, p.y - VIEW_H / 2));
   ctx.save();
-  if (shake > 0) { ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .82; if (shake < .4) shake = 0; }
+  if (shake > 0) { ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= Math.pow(.82, dt); if (shake < .4) shake = 0; }
   ctx.fillStyle = '#050408'; ctx.fillRect(-8, -8, VIEW_W * TS + 16, VIEW_H * TS + 16);
   ctx.translate(-camX * TS, -camY * TS);
   if (roomCacheFor !== state.rooms) { roomCacheFor = state.rooms; roomOfCache = new Map();
@@ -380,9 +382,9 @@ function draw(now) {
     } else {
       ctx.fillStyle = vis ? ((x + y) % 2 ? floorA : floorB) : dim;
       ctx.fillRect(px, py, TS, TS);
-      if (vis && hash(x, y) % 7 === 0) { ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(px + 4 + hash(y, x) % 10, py + 5 + hash(x, y + 9) % 10, 3, 2); }
-      if (vis && hash(x+31, y+17) % 23 === 0) { ctx.fillStyle='rgba(190,60,80,.20)'; ctx.fillRect(px+3,py+TS-9,TS-6,5); ctx.fillStyle='rgba(240,199,94,.35)'; ctx.fillRect(px+3,py+TS-9,TS-6,1); }
-      if (vis && hash(x+7, y+41) % 29 === 0) { ctx.fillStyle='rgba(0,0,0,.35)'; ctx.fillRect(px+8,py+TS-7,TS-16,2); ctx.fillRect(px+TS/2,py+TS-12,2,6); }
+      if (vis && RENDER_SCALE >= 1 && hash(x, y) % 7 === 0) { ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(px + 4 + hash(y, x) % 10, py + 5 + hash(x, y + 9) % 10, 3, 2); }
+      if (vis && RENDER_SCALE >= 1 && hash(x+31, y+17) % 23 === 0) { ctx.fillStyle='rgba(190,60,80,.20)'; ctx.fillRect(px+3,py+TS-9,TS-6,5); ctx.fillStyle='rgba(240,199,94,.35)'; ctx.fillRect(px+3,py+TS-9,TS-6,1); }
+      if (vis && RENDER_SCALE >= 1 && hash(x+7, y+41) % 29 === 0) { ctx.fillStyle='rgba(0,0,0,.35)'; ctx.fillRect(px+8,py+TS-7,TS-16,2); ctx.fillRect(px+TS/2,py+TS-12,2,6); }
       const room = roomOf.get(k);
       if (vis && room) {
         ctx.fillStyle = room.theme.carpet; ctx.fillRect(px, py, TS, TS);
@@ -535,7 +537,7 @@ function draw(now) {
   for (const a of afterimages) drawSprite(ctx, p.job.id, a.x*TS + TS/2 - PS/2, a.y*TS + TS - PS, PS, facing<0, .35 * (1 - (now - a.t0) / 260));
   drawSprite(ctx, p.job.id, ppx + TS/2 - PS/2, ppy + TS - PS + breathe * .4, PS, facing < 0, 1, now - playerHitAt < 140);
   projectiles = projectiles.filter(pr => pr.t < 1);
-  for (const pr of projectiles) { pr.t += .09;
+  for (const pr of projectiles) { pr.t += .09 * dt;
     const px = (pr.x0 + (pr.x1 - pr.x0) * pr.t) * TS + TS / 2;
     const py = (pr.y0 + (pr.y1 - pr.y0) * pr.t) * TS + TS / 2 - Math.sin(pr.t * Math.PI) * TS * .45;
     if (particles.length < 240) particles.push({ x: px, y: py, vx: (Math.random() - .5) * .8,
@@ -554,18 +556,18 @@ function draw(now) {
     torchGrad = ctx.createRadialGradient(ppx + TS / 2, ppy + TS / 2, TS * 1.2, ppx + TS / 2, ppy + TS / 2, TS * 7.2);
     torchGrad.addColorStop(0, 'rgba(255,190,90,.06)'); torchGrad.addColorStop(.55, 'rgba(255,160,60,.02)');
     torchGrad.addColorStop(1, 'rgba(0,0,0,.42)'); }
-  const grad = torchGrad;
-  ctx.fillStyle = grad; ctx.fillRect(camX * TS - 8, camY * TS - 8, VIEW_W * TS + 16, VIEW_H * TS + 16);
+  if (RENDER_SCALE >= 1) { ctx.fillStyle = torchGrad;
+    ctx.fillRect(camX * TS - 8, camY * TS - 8, VIEW_W * TS + 16, VIEW_H * TS + 16); }
   particles = particles.filter(pt => pt.life > 0);
-  for (const pt of particles) { pt.x += pt.vx; pt.y += pt.vy; pt.vy += .07; pt.life -= .035;
+  for (const pt of particles) { pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += .07 * dt; pt.life -= .035 * dt;
     ctx.globalAlpha = Math.max(0, pt.life); ctx.fillStyle = pt.color; ctx.fillRect(pt.x, pt.y, pt.size, pt.size); }
   ash = ash.filter(a => a.life > 0);
-  for (const a of ash) { a.x += a.vx + Math.sin(now / 300 + a.y) * .25; a.y += a.vy; a.life -= .012;
+  for (const a of ash) { a.x += (a.vx + Math.sin(now / 300 + a.y) * .25) * dt; a.y += a.vy * dt; a.life -= .012 * dt;
     ctx.globalAlpha = Math.max(0, a.life * .85); ctx.fillStyle = a.color; ctx.fillRect(a.x, a.y, a.size, a.size); }
   ctx.globalAlpha = 1;
   floaters = floaters.filter(f => f.life > 0);
   ctx.font = `bold ${TS * .62}px monospace`; ctx.textAlign = 'center';
-  for (const f of floaters) { f.y -= .55; f.life -= .022;
+  for (const f of floaters) { f.y -= .55 * dt; f.life -= .022 * dt;
     ctx.globalAlpha = Math.max(0, f.life); ctx.fillStyle = '#120f18'; ctx.fillText(f.text, f.x + 1, f.y + 1);
     ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y); }
   ctx.globalAlpha = 1;
@@ -576,11 +578,14 @@ function draw(now) {
     else doAct({ type: 'move', dx: step[0], dy: step[1] });
   }
   if (isBusy(now)) queueDraw();
-  else if (!idleTimer && !modalOpen()) idleTimer = setTimeout(() => { idleTimer = 0; queueDraw(); }, 900);
+  else if (!idleTimer && !modalOpen()) idleTimer = setTimeout(() => { idleTimer = 0; queueDraw(); }, 500);
 }
 
-let minimapBase = null, minimapKey = '';
+let minimapBase = null, minimapKey = '', minimapShownKey = '';
 function drawMinimap() {
+  const shownKey = state.floor + '|' + state.player.x + ',' + state.player.y + '|' + state.explored.size;
+  if (shownKey === minimapShownKey) return;
+  minimapShownKey = shownKey;
   const mm = $('minimap'); if (!mm) return; const c = mm.getContext('2d');
   const sx = mm.width / W, sy = mm.height / H;
   // Base layer (explored tiles) cached; per step only blit + player dot.
@@ -713,7 +718,7 @@ function resumeSave(save) {
   state.memory = save.memory || [];
   state.player.hp = Math.min(sp.hp, state.player.maxHp);
   particles = []; floaters = []; pathQueue = []; anim = null; afterimages = []; deathCounted = false;
-  hudSig = {}; minimapKey = ''; chaseWarnedFloor = 0; prevTotals = null;
+  hudSig = {}; minimapKey = ''; minimapShownKey = ''; chaseWarnedFloor = 0; prevTotals = null;
   confirmed = true; overlay.hidden = true; overlayCard.className = '';
   renderHud();
   guideSay(null, `存档点读好啦，第${save.floor}层。别再死给我看，尾巴勾人很累的。`);
@@ -813,7 +818,7 @@ function showJobConfirm() {
 function newRun(seed) {
   state = createGame(seed); seedInput.value = seed;
   particles = []; floaters = []; pathQueue = []; anim = null; facing = 1; confirmed = false; afterimages = []; deathCounted = false;
-  hudSig = {}; minimapKey = ''; chaseWarnedFloor = 0; prevTotals = null;
+  hudSig = {}; minimapKey = ''; minimapShownKey = ''; chaseWarnedFloor = 0; prevTotals = null;
   renderHud(); showStartScreen();
 }
 function readSeed() {
@@ -874,8 +879,8 @@ cv.addEventListener('pointerdown', e => {
     doAct({ type: 'move', dx: tx - state.player.x, dy: ty - state.player.y }); return;
   }
   const prev = new Map([[state.player.x + ',' + state.player.y, null]]), q = [[state.player.x, state.player.y]];
-  while (q.length) {
-    const [x, y] = q.shift();
+  for (let qi = 0; qi < q.length; qi++) {
+    const [x, y] = q[qi];
     if (x === tx && y === ty) break;
     for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
