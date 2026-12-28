@@ -114,6 +114,47 @@ for (const j of JOBS) j.skills = JOB_SKILLS[j.id];
 const SKILL_KIND_LABEL = {heal:'治疗',blast:'范围',snipe:'单体',buff:'增益',luck:'幸运',freedraw:'抽卡'};
 for (const j of JOBS) for (const sk of j.skills) { sk.icon = sk.emoji; sk.kindLabel = SKILL_KIND_LABEL[sk.kind] || sk.kind; }
 
+// Every job's basic attack is its own move: own name, projectile motif,
+// colour, sound and impact shape. The UI plays exactly what is declared here.
+export const JOB_ATTACKS = {
+ 'night-snack': { name:'炭火烤串', motif:'skewer', color:'#ff8c42', sfx:'atk-night-snack', shape:'flame', desc:'举串横扫，炭火星子溅到敌人脸上' },
+ 'slacker':     { name:'咸鱼拍脸', motif:'fish', color:'#67e8f9', sfx:'atk-slacker', shape:'splash', desc:'咸鱼抡圆了拍，水花和鱼鳞一起飞' },
+ 'all-nighter': { name:'月亮抛击', motif:'moon', color:'#b8a6ff', sfx:'atk-all-nighter', shape:'stars', desc:'把熬夜熬出的月亮摘下来砸人' },
+ 'big-eater':   { name:'饭碗扣头', motif:'rice', color:'#f0c75e', sfx:'atk-big-eater', shape:'rice', desc:'大碗扣头，米粒撒了敌人一身' },
+ 'off-banner':  { name:'飞牌割喉', motif:'card-star', color:'#ff3b6b', sfx:'atk-off-banner', shape:'cards', desc:'卡牌旋转飞出，边缘闪着金光' },
+ 'stubborn':    { name:'嘴炮冲击', motif:'speech', color:'#7ee08a', sfx:'atk-stubborn', shape:'words', desc:'一句话顶得敌人后退半步' },
+ 'lying-flat':  { name:'飞枕头', motif:'pillow', color:'#fda4af', sfx:'atk-lying-flat', shape:'feathers', desc:'枕头慢悠悠飞过去，羽毛先到' },
+};
+for (const j of JOBS) j.attack = JOB_ATTACKS[j.id];
+
+// 21 skills, 21 distinct effects: sound, colour, map shape.
+export const SKILL_FX = {
+ '加餐一口':{sfx:'fx-drumstick',color:'#f0c75e',shape:'heal'}, '辣椒面':{sfx:'fx-chili',color:'#ff5c4d',shape:'flame'},
+ '深夜放毒':{sfx:'fx-skewer',color:'#ff8c42',shape:'flame'}, '带薪摸鱼':{sfx:'fx-fish',color:'#67e8f9',shape:'shield'},
+ '键盘声':{sfx:'fx-keyboard',color:'#b8a6ff',shape:'notes'}, '准时下班':{sfx:'fx-clock',color:'#7ee08a',shape:'speed'},
+ '咖啡续命':{sfx:'fx-coffee',color:'#e6a15c',shape:'heal'}, '眼睛一闭':{sfx:'fx-closed-eye',color:'#a78bfa',shape:'stars'},
+ '通宵达旦':{sfx:'fx-owl',color:'#f0c75e',shape:'buff'}, '再来一碗':{sfx:'fx-rice',color:'#fef3c7',shape:'heal'},
+ '碗口砸人':{sfx:'fx-bowl-hit',color:'#f0c75e',shape:'rice'}, '饭扫光':{sfx:'fx-plate',color:'#ffd166',shape:'ring'},
+ '再抽一发':{sfx:'fx-card-star',color:'#ff3b6b',shape:'cards'}, '歪打正着':{sfx:'fx-target',color:'#ff8fab',shape:'cards'},
+ '保底来了':{sfx:'fx-rainbow',color:'#7ee08a',shape:'rainbow'}, '我没事':{sfx:'fx-shield',color:'#8ecae6',shape:'shield'},
+ '嘴炮':{sfx:'fx-speech',color:'#7ee08a',shape:'words'}, '就是不服':{sfx:'fx-flag',color:'#ff5c4d',shape:'heal'},
+ '先躺五分钟':{sfx:'fx-sofa',color:'#b8a6ff',shape:'heal'}, '枕头大战':{sfx:'fx-pillow',color:'#fda4af',shape:'feathers'},
+ '不想动了':{sfx:'fx-snail',color:'#7ee08a',shape:'shield'},
+};
+for (const j of JOBS) for (const sk of j.skills) sk.fx = SKILL_FX[sk.name];
+
+// Enemy hit reactions: each kind sounds and bursts differently when struck.
+export const ENEMY_HIT = {
+ rat:{sfx:'hit-rat',color:'#c0c8d8',label:'吱！'}, goblin:{sfx:'hit-goblin',color:'#7ee08a',label:'嗷！'},
+ skeleton:{sfx:'hit-skeleton',color:'#e8e2d0',label:'咔啦！'}, archer:{sfx:'hit-archer',color:'#b8a6ff',label:'呃！'},
+ orc:{sfx:'hit-orc',color:'#a3c585',label:'吼！'}, wraith:{sfx:'hit-wraith',color:'#c4b5fd',label:'呜——'},
+ boss:{sfx:'hit-boss',color:'#ff8fab',label:'哼！'}, cerberus:{sfx:'hit-cerberus',color:'#ff8c42',label:'汪嗷！'},
+ demon:{sfx:'hit-demon',color:'#ff5c4d',label:'契约……'}, tuantuan:{sfx:'hit-tuantuan',color:'#fda4af',label:'喵呜！'},
+ warden:{sfx:'hit-boss',color:'#ff8fab',label:'哼！'},
+};
+export const enemyHitFx = e => ENEMY_HIT[e.bossType] || ENEMY_HIT[e.kind] || ENEMY_HIT.goblin;
+
+
 
 // Memory rooms: each floor's rooms are themed fragments of the hero's life
 // before falling asleep; node types turn the map into a route of choices.
@@ -240,7 +281,7 @@ export function createGame(seed = 12345) {
               weapon: WEAPONS[0], armor: ARMORS[0], kills: 0,
               shards: 12, skillPoints: 0, luck: 0, pity: 0, cards: [], job: null,
               bonus: { atk: 0, def: 0, hp: 0, crit: 0, speed: 0 }, cooldowns: [0,0,0], temp: { atk:0, def:0, speed:0, turns:0 } },
-    enemies: [], items: [], grid: null, rooms: [], currentRoom: -1, visitedRooms: [], memory: [], lastNodeEvent: null, tuantuanWallTurn: 0, explored: new Set(), visible: new Set(), deaths:0, wallHits:0, idleTurns:0, lastDir:[1,0], dodgeCd:0, invuln:0, guideUsed:new Set(), guideLine:'', bossTauntIdx:0,
+    enemies: [], items: [], grid: null, rooms: [], currentRoom: -1, visitedRooms: [], memory: [], lastNodeEvent: null, tuantuanWallTurn: 0, explored: new Set(), visible: new Set(), deaths:0, wallHits:0, idleTurns:0, lastDir:[1,0], dodgeCd:0, invuln:0, guideUsed:new Set(), guideLine:'', bossTauntIdx:0, lastHits:[], lastSkillFx:null,
   };
   const job = JOBS[Math.floor(rng() * JOBS.length)];
   state.player.job = job; state.player.luck = job.luck;
@@ -254,7 +295,7 @@ export function createGame(seed = 12345) {
   return state;
 }
 
-function enterFloor(state, floor) {
+export function enterFloor(state, floor) {
   state.floor = floor;
   const { grid, rooms, start } = genFloor(state.rng, floor);
   state.grid = grid; state.rooms = rooms; state.enemies = []; state.items = [];
@@ -315,6 +356,9 @@ function playerAttack(state, e) {
   let dealt = damage(state, e, 2 + p.weapon.atk + p.bonus.atk + p.temp.atk + Math.floor(p.level / 2), e.def);
   if (crit) { dealt *= 2; e.hp -= dealt / 2; }
   log(state, crit ? `CRIT! You hit the ${e.name} for ${dealt}.` : `You hit the ${e.name} for ${dealt}.`);
+  state.lastHits.push({ x:e.x, y:e.y, kind:e.kind, bossType:e.bossType||null, name:e.name, damage:dealt,
+    crit, killed:e.hp<=0, source:'basic', jobId:p.job.id, attack:p.job.attack, hitFx:enemyHitFx(e),
+    fromX:p.x, fromY:p.y });
   if (e.hp <= 0) {
     state.enemies = state.enemies.filter(x => x !== e); p.kills++; p.shards += e.kind === 'boss' ? 20 : 2 + Math.floor(state.floor / 5);
     log(state, `The ${e.name} dies. +${e.xp} XP.`);
@@ -535,6 +579,7 @@ function afterPlayerAction(state) {
 // Returns true if the action consumed a turn.
 export function act(state, action) {
   if (state.over) return false;
+  state.lastHits = []; state.lastSkillFx = null;
   const p = state.player;
   if (action.type === 'wait') { state.idleTurns++; afterPlayerAction(state); return true; }
   if (action.type === 'openChest') {
@@ -619,7 +664,13 @@ export function act(state, action) {
     const sk = p.job && p.job.skills[action.index];
     if (!sk) return false;
     if (p.cooldowns[action.index] > 0) { log(state, `${sk.name} 还在冷却（${p.cooldowns[action.index]}回合）。`); return false; }
+    // Strict logic: a skill that cannot do anything does not eat its cooldown.
+    if (sk.kind === 'heal' && p.hp >= p.maxHp) { log(state, `${sk.name}：血是满的，现在用浪费。`); return false; }
+    if ((sk.kind === 'blast' || sk.kind === 'snipe') &&
+        !state.enemies.some(e => sk.kind === 'snipe' || Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 2)) {
+      log(state, `${sk.name}：${sk.kind === 'snipe' ? '附近没有敌人' : '两格内没有敌人'}，先走近再放。`); return false; }
     p.cooldowns[action.index] = sk.cd;
+    state.lastSkillFx = { name:sk.name, kind:sk.kind, fx:sk.fx, x:p.x, y:p.y };
     log(state, `${sk.emoji} ${sk.name}！${sk.desc}`);
     if (sk.kind === 'heal') { const h = Math.min(sk.power, p.maxHp - p.hp); p.hp += h; log(state, `Recovered ${h} HP.`); }
     else if (sk.kind === 'luck') { p.luck += sk.power; log(state, `Luck is now ${p.luck}.`); }
@@ -631,8 +682,10 @@ export function act(state, action) {
         (Math.abs(a.x - p.x) + Math.abs(a.y - p.y)) - (Math.abs(b.x - p.x) + Math.abs(b.y - p.y))).slice(0, 1);
       if (!targets.length) log(state, '...but nobody was in range. Awkward.');
       for (const e of targets) {
-        e.hp -= Math.max(1, sk.power - e.def);
-        log(state, `${sk.name} hits the ${e.name}.`);
+        const dealt = Math.max(1, sk.power - e.def); e.hp -= dealt;
+        state.lastHits.push({ x:e.x, y:e.y, kind:e.kind, bossType:e.bossType||null, name:e.name, damage:dealt,
+          crit:false, killed:e.hp<=0, source:'skill', skillName:sk.name, fx:sk.fx, hitFx:enemyHitFx(e), fromX:p.x, fromY:p.y });
+        log(state, `${sk.name} hits the ${e.name} for ${dealt}.`);
         if (e.hp <= 0) { state.enemies = state.enemies.filter(x => x !== e); p.kills++;
           p.shards += e.kind === 'boss' ? 20 : 2 + Math.floor(state.floor / 5);
           log(state, `The ${e.name} dies. +${e.xp} XP.`); gainXp(state, e.xp);
@@ -659,6 +712,35 @@ export function act(state, action) {
     afterPlayerAction(state); return true;
   }
   return false;
+}
+
+// Single source of truth for "can this button do anything right now".
+// UI greys out disabled actions and Tuantuan speaks the reason; core act()
+// refuses the same actions, so display and logic can never disagree.
+export function actionState(state) {
+  const p = state.player;
+  const foe = state.enemies.find(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) === 1);
+  const chest = state.items.find(it => it.type === 'chest' && Math.abs(it.x - p.x) + Math.abs(it.y - p.y) <= 1);
+  const no = reason => ({ enabled:false, reason });
+  const yes = { enabled:true, reason:'' };
+  return {
+    draw: p.shards >= 10 ? yes : no(`碎片不够啦，抽卡要10个，你只有${p.shards}个。打怪或开宝箱补，别盯着卡池发呆。`),
+    allocate: p.skillPoints > 0 ? yes : no('技能点是0啦。先抽卡（10碎片）或打怪攒碎片，团团陪你攒。'),
+    attack: foe ? yes : no('旁边没怪，挥空啦。走近了再按攻击，或者直接撞上去也行。'),
+    potion: p.potions <= 0 ? no('药水用完啦。去小卖部或开宝箱补，别残血硬撑。')
+      : p.hp >= p.maxHp ? no('血是满的，现在喝药浪费。等挨一下再喝，听话。') : yes,
+    descend: state.floor >= MAX_FLOOR ? no('这已经是第30层啦。打赢团团，才能醒过来。')
+      : state.grid[p.y][p.x] !== T.STAIRS ? no('脚下没有下楼口。找到发光的楼梯格再按，路线面板有提示。') : yes,
+    dodge: state.dodgeCd > 0 ? no(`闪避还在冷却，${state.dodgeCd}回合后才能翻滚。先走位，别站着挨打。`) : yes,
+    chest: chest ? yes : no('附近没有宝箱。走近宝藏点，头上冒感叹号了再点它。'),
+    skills: p.job.skills.map((sk, i) =>
+      p.cooldowns[i] > 0 ? no(`${sk.name}还在冷却，${p.cooldowns[i]}回合后能用。先用普攻，${p.job.attack.name}也很好用。`)
+      : sk.kind === 'heal' && p.hp >= p.maxHp ? no(`${sk.name}是回血的，你血是满的，现在用浪费。`)
+      : sk.kind === 'blast' && !state.enemies.some(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 2)
+        ? no(`${sk.name}要打两格内的怪，附近没怪。走近了再放，别对着空气放大招。`)
+      : sk.kind === 'snipe' && !state.enemies.length ? no(`${sk.name}没有目标，这层怪都清完啦。`)
+      : yes),
+  };
 }
 
 export function serialize(state) {

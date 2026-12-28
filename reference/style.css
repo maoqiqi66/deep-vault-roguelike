@@ -202,3 +202,13 @@ button:active:after{transform:translateX(130%)}
 .node.cur{opacity:1;border-color:#f0c75e;background:#3a2c10;box-shadow:0 0 12px #f0c75e66;transform:scale(1.18)}
 .node-link{width:7px;height:2px;background:#3a3157}
 .route-meta b{color:#f0c75e}
+
+/* Locked actions: visibly grey, still tappable so Tuantuan can explain */
+button.locked{filter:grayscale(.92) brightness(.62);opacity:.58;cursor:not-allowed;box-shadow:0 2px 0 #0a0812}
+button.locked:hover{filter:grayscale(.92) brightness(.7)}
+button.locked:active{transform:none}
+button.locked small{color:#9a9078}
+#drawbtn.locked{background:linear-gradient(#3a3f4d,#23262f);border-color:#5a6274;color:#b8b0a0}
+#attackbtn.locked{background:linear-gradient(160deg,#4a3a42,#2b2228);border-color:#6a6274;box-shadow:0 4px 0 #17121a}
+.skillbtn.locked .skill-icon-canvas{filter:grayscale(1) brightness(.75)}
+#build .alloc button.locked,#cardalloc button.locked{background:linear-gradient(#2b2f3a,#1b1e26);border-color:#454b5c;color:#a8a294}

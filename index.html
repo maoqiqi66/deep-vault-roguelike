@@ -207,6 +207,16 @@ button:active:after{transform:translateX(130%)}
 .node.cur{opacity:1;border-color:#f0c75e;background:#3a2c10;box-shadow:0 0 12px #f0c75e66;transform:scale(1.18)}
 .node-link{width:7px;height:2px;background:#3a3157}
 .route-meta b{color:#f0c75e}
+
+/* Locked actions: visibly grey, still tappable so Tuantuan can explain */
+button.locked{filter:grayscale(.92) brightness(.62);opacity:.58;cursor:not-allowed;box-shadow:0 2px 0 #0a0812}
+button.locked:hover{filter:grayscale(.92) brightness(.7)}
+button.locked:active{transform:none}
+button.locked small{color:#9a9078}
+#drawbtn.locked{background:linear-gradient(#3a3f4d,#23262f);border-color:#5a6274;color:#b8b0a0}
+#attackbtn.locked{background:linear-gradient(160deg,#4a3a42,#2b2228);border-color:#6a6274;box-shadow:0 4px 0 #17121a}
+.skillbtn.locked .skill-icon-canvas{filter:grayscale(1) brightness(.75)}
+#build .alloc button.locked,#cardalloc button.locked{background:linear-gradient(#2b2f3a,#1b1e26);border-color:#454b5c;color:#a8a294}
 </style></head>
 <body>
 <header><h1>⚔️ DEEP VAULT</h1><p>30层意识地牢 · 抽热梗卡加点 · 团团在入口等你 · death is permanent</p></header>
@@ -522,6 +532,47 @@ for (const j of JOBS) j.skills = JOB_SKILLS[j.id];
 const SKILL_KIND_LABEL = {heal:'治疗',blast:'范围',snipe:'单体',buff:'增益',luck:'幸运',freedraw:'抽卡'};
 for (const j of JOBS) for (const sk of j.skills) { sk.icon = sk.emoji; sk.kindLabel = SKILL_KIND_LABEL[sk.kind] || sk.kind; }
 
+// Every job's basic attack is its own move: own name, projectile motif,
+// colour, sound and impact shape. The UI plays exactly what is declared here.
+const JOB_ATTACKS = {
+ 'night-snack': { name:'炭火烤串', motif:'skewer', color:'#ff8c42', sfx:'atk-night-snack', shape:'flame', desc:'举串横扫，炭火星子溅到敌人脸上' },
+ 'slacker':     { name:'咸鱼拍脸', motif:'fish', color:'#67e8f9', sfx:'atk-slacker', shape:'splash', desc:'咸鱼抡圆了拍，水花和鱼鳞一起飞' },
+ 'all-nighter': { name:'月亮抛击', motif:'moon', color:'#b8a6ff', sfx:'atk-all-nighter', shape:'stars', desc:'把熬夜熬出的月亮摘下来砸人' },
+ 'big-eater':   { name:'饭碗扣头', motif:'rice', color:'#f0c75e', sfx:'atk-big-eater', shape:'rice', desc:'大碗扣头，米粒撒了敌人一身' },
+ 'off-banner':  { name:'飞牌割喉', motif:'card-star', color:'#ff3b6b', sfx:'atk-off-banner', shape:'cards', desc:'卡牌旋转飞出，边缘闪着金光' },
+ 'stubborn':    { name:'嘴炮冲击', motif:'speech', color:'#7ee08a', sfx:'atk-stubborn', shape:'words', desc:'一句话顶得敌人后退半步' },
+ 'lying-flat':  { name:'飞枕头', motif:'pillow', color:'#fda4af', sfx:'atk-lying-flat', shape:'feathers', desc:'枕头慢悠悠飞过去，羽毛先到' },
+};
+for (const j of JOBS) j.attack = JOB_ATTACKS[j.id];
+
+// 21 skills, 21 distinct effects: sound, colour, map shape.
+const SKILL_FX = {
+ '加餐一口':{sfx:'fx-drumstick',color:'#f0c75e',shape:'heal'}, '辣椒面':{sfx:'fx-chili',color:'#ff5c4d',shape:'flame'},
+ '深夜放毒':{sfx:'fx-skewer',color:'#ff8c42',shape:'flame'}, '带薪摸鱼':{sfx:'fx-fish',color:'#67e8f9',shape:'shield'},
+ '键盘声':{sfx:'fx-keyboard',color:'#b8a6ff',shape:'notes'}, '准时下班':{sfx:'fx-clock',color:'#7ee08a',shape:'speed'},
+ '咖啡续命':{sfx:'fx-coffee',color:'#e6a15c',shape:'heal'}, '眼睛一闭':{sfx:'fx-closed-eye',color:'#a78bfa',shape:'stars'},
+ '通宵达旦':{sfx:'fx-owl',color:'#f0c75e',shape:'buff'}, '再来一碗':{sfx:'fx-rice',color:'#fef3c7',shape:'heal'},
+ '碗口砸人':{sfx:'fx-bowl-hit',color:'#f0c75e',shape:'rice'}, '饭扫光':{sfx:'fx-plate',color:'#ffd166',shape:'ring'},
+ '再抽一发':{sfx:'fx-card-star',color:'#ff3b6b',shape:'cards'}, '歪打正着':{sfx:'fx-target',color:'#ff8fab',shape:'cards'},
+ '保底来了':{sfx:'fx-rainbow',color:'#7ee08a',shape:'rainbow'}, '我没事':{sfx:'fx-shield',color:'#8ecae6',shape:'shield'},
+ '嘴炮':{sfx:'fx-speech',color:'#7ee08a',shape:'words'}, '就是不服':{sfx:'fx-flag',color:'#ff5c4d',shape:'heal'},
+ '先躺五分钟':{sfx:'fx-sofa',color:'#b8a6ff',shape:'heal'}, '枕头大战':{sfx:'fx-pillow',color:'#fda4af',shape:'feathers'},
+ '不想动了':{sfx:'fx-snail',color:'#7ee08a',shape:'shield'},
+};
+for (const j of JOBS) for (const sk of j.skills) sk.fx = SKILL_FX[sk.name];
+
+// Enemy hit reactions: each kind sounds and bursts differently when struck.
+const ENEMY_HIT = {
+ rat:{sfx:'hit-rat',color:'#c0c8d8',label:'吱！'}, goblin:{sfx:'hit-goblin',color:'#7ee08a',label:'嗷！'},
+ skeleton:{sfx:'hit-skeleton',color:'#e8e2d0',label:'咔啦！'}, archer:{sfx:'hit-archer',color:'#b8a6ff',label:'呃！'},
+ orc:{sfx:'hit-orc',color:'#a3c585',label:'吼！'}, wraith:{sfx:'hit-wraith',color:'#c4b5fd',label:'呜——'},
+ boss:{sfx:'hit-boss',color:'#ff8fab',label:'哼！'}, cerberus:{sfx:'hit-cerberus',color:'#ff8c42',label:'汪嗷！'},
+ demon:{sfx:'hit-demon',color:'#ff5c4d',label:'契约……'}, tuantuan:{sfx:'hit-tuantuan',color:'#fda4af',label:'喵呜！'},
+ warden:{sfx:'hit-boss',color:'#ff8fab',label:'哼！'},
+};
+const enemyHitFx = e => ENEMY_HIT[e.bossType] || ENEMY_HIT[e.kind] || ENEMY_HIT.goblin;
+
+
 
 // Memory rooms: each floor's rooms are themed fragments of the hero's life
 // before falling asleep; node types turn the map into a route of choices.
@@ -648,7 +699,7 @@ function createGame(seed = 12345) {
               weapon: WEAPONS[0], armor: ARMORS[0], kills: 0,
               shards: 12, skillPoints: 0, luck: 0, pity: 0, cards: [], job: null,
               bonus: { atk: 0, def: 0, hp: 0, crit: 0, speed: 0 }, cooldowns: [0,0,0], temp: { atk:0, def:0, speed:0, turns:0 } },
-    enemies: [], items: [], grid: null, rooms: [], currentRoom: -1, visitedRooms: [], memory: [], lastNodeEvent: null, tuantuanWallTurn: 0, explored: new Set(), visible: new Set(), deaths:0, wallHits:0, idleTurns:0, lastDir:[1,0], dodgeCd:0, invuln:0, guideUsed:new Set(), guideLine:'', bossTauntIdx:0,
+    enemies: [], items: [], grid: null, rooms: [], currentRoom: -1, visitedRooms: [], memory: [], lastNodeEvent: null, tuantuanWallTurn: 0, explored: new Set(), visible: new Set(), deaths:0, wallHits:0, idleTurns:0, lastDir:[1,0], dodgeCd:0, invuln:0, guideUsed:new Set(), guideLine:'', bossTauntIdx:0, lastHits:[], lastSkillFx:null,
   };
   const job = JOBS[Math.floor(rng() * JOBS.length)];
   state.player.job = job; state.player.luck = job.luck;
@@ -723,6 +774,9 @@ function playerAttack(state, e) {
   let dealt = damage(state, e, 2 + p.weapon.atk + p.bonus.atk + p.temp.atk + Math.floor(p.level / 2), e.def);
   if (crit) { dealt *= 2; e.hp -= dealt / 2; }
   log(state, crit ? `CRIT! You hit the ${e.name} for ${dealt}.` : `You hit the ${e.name} for ${dealt}.`);
+  state.lastHits.push({ x:e.x, y:e.y, kind:e.kind, bossType:e.bossType||null, name:e.name, damage:dealt,
+    crit, killed:e.hp<=0, source:'basic', jobId:p.job.id, attack:p.job.attack, hitFx:enemyHitFx(e),
+    fromX:p.x, fromY:p.y });
   if (e.hp <= 0) {
     state.enemies = state.enemies.filter(x => x !== e); p.kills++; p.shards += e.kind === 'boss' ? 20 : 2 + Math.floor(state.floor / 5);
     log(state, `The ${e.name} dies. +${e.xp} XP.`);
@@ -943,6 +997,7 @@ function afterPlayerAction(state) {
 // Returns true if the action consumed a turn.
 function act(state, action) {
   if (state.over) return false;
+  state.lastHits = []; state.lastSkillFx = null;
   const p = state.player;
   if (action.type === 'wait') { state.idleTurns++; afterPlayerAction(state); return true; }
   if (action.type === 'openChest') {
@@ -1027,7 +1082,13 @@ function act(state, action) {
     const sk = p.job && p.job.skills[action.index];
     if (!sk) return false;
     if (p.cooldowns[action.index] > 0) { log(state, `${sk.name} 还在冷却（${p.cooldowns[action.index]}回合）。`); return false; }
+    // Strict logic: a skill that cannot do anything does not eat its cooldown.
+    if (sk.kind === 'heal' && p.hp >= p.maxHp) { log(state, `${sk.name}：血是满的，现在用浪费。`); return false; }
+    if ((sk.kind === 'blast' || sk.kind === 'snipe') &&
+        !state.enemies.some(e => sk.kind === 'snipe' || Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 2)) {
+      log(state, `${sk.name}：${sk.kind === 'snipe' ? '附近没有敌人' : '两格内没有敌人'}，先走近再放。`); return false; }
     p.cooldowns[action.index] = sk.cd;
+    state.lastSkillFx = { name:sk.name, kind:sk.kind, fx:sk.fx, x:p.x, y:p.y };
     log(state, `${sk.emoji} ${sk.name}！${sk.desc}`);
     if (sk.kind === 'heal') { const h = Math.min(sk.power, p.maxHp - p.hp); p.hp += h; log(state, `Recovered ${h} HP.`); }
     else if (sk.kind === 'luck') { p.luck += sk.power; log(state, `Luck is now ${p.luck}.`); }
@@ -1039,8 +1100,10 @@ function act(state, action) {
         (Math.abs(a.x - p.x) + Math.abs(a.y - p.y)) - (Math.abs(b.x - p.x) + Math.abs(b.y - p.y))).slice(0, 1);
       if (!targets.length) log(state, '...but nobody was in range. Awkward.');
       for (const e of targets) {
-        e.hp -= Math.max(1, sk.power - e.def);
-        log(state, `${sk.name} hits the ${e.name}.`);
+        const dealt = Math.max(1, sk.power - e.def); e.hp -= dealt;
+        state.lastHits.push({ x:e.x, y:e.y, kind:e.kind, bossType:e.bossType||null, name:e.name, damage:dealt,
+          crit:false, killed:e.hp<=0, source:'skill', skillName:sk.name, fx:sk.fx, hitFx:enemyHitFx(e), fromX:p.x, fromY:p.y });
+        log(state, `${sk.name} hits the ${e.name} for ${dealt}.`);
         if (e.hp <= 0) { state.enemies = state.enemies.filter(x => x !== e); p.kills++;
           p.shards += e.kind === 'boss' ? 20 : 2 + Math.floor(state.floor / 5);
           log(state, `The ${e.name} dies. +${e.xp} XP.`); gainXp(state, e.xp);
@@ -1067,6 +1130,35 @@ function act(state, action) {
     afterPlayerAction(state); return true;
   }
   return false;
+}
+
+// Single source of truth for "can this button do anything right now".
+// UI greys out disabled actions and Tuantuan speaks the reason; core act()
+// refuses the same actions, so display and logic can never disagree.
+function actionState(state) {
+  const p = state.player;
+  const foe = state.enemies.find(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) === 1);
+  const chest = state.items.find(it => it.type === 'chest' && Math.abs(it.x - p.x) + Math.abs(it.y - p.y) <= 1);
+  const no = reason => ({ enabled:false, reason });
+  const yes = { enabled:true, reason:'' };
+  return {
+    draw: p.shards >= 10 ? yes : no(`碎片不够啦，抽卡要10个，你只有${p.shards}个。打怪或开宝箱补，别盯着卡池发呆。`),
+    allocate: p.skillPoints > 0 ? yes : no('技能点是0啦。先抽卡（10碎片）或打怪攒碎片，团团陪你攒。'),
+    attack: foe ? yes : no('旁边没怪，挥空啦。走近了再按攻击，或者直接撞上去也行。'),
+    potion: p.potions <= 0 ? no('药水用完啦。去小卖部或开宝箱补，别残血硬撑。')
+      : p.hp >= p.maxHp ? no('血是满的，现在喝药浪费。等挨一下再喝，听话。') : yes,
+    descend: state.floor >= MAX_FLOOR ? no('这已经是第30层啦。打赢团团，才能醒过来。')
+      : state.grid[p.y][p.x] !== T.STAIRS ? no('脚下没有下楼口。找到发光的楼梯格再按，路线面板有提示。') : yes,
+    dodge: state.dodgeCd > 0 ? no(`闪避还在冷却，${state.dodgeCd}回合后才能翻滚。先走位，别站着挨打。`) : yes,
+    chest: chest ? yes : no('附近没有宝箱。走近宝藏点，头上冒感叹号了再点它。'),
+    skills: p.job.skills.map((sk, i) =>
+      p.cooldowns[i] > 0 ? no(`${sk.name}还在冷却，${p.cooldowns[i]}回合后能用。先用普攻，${p.job.attack.name}也很好用。`)
+      : sk.kind === 'heal' && p.hp >= p.maxHp ? no(`${sk.name}是回血的，你血是满的，现在用浪费。`)
+      : sk.kind === 'blast' && !state.enemies.some(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 2)
+        ? no(`${sk.name}要打两格内的怪，附近没怪。走近了再放，别对着空气放大招。`)
+      : sk.kind === 'snipe' && !state.enemies.length ? no(`${sk.name}没有目标，这层怪都清完啦。`)
+      : yes),
+  };
 }
 
 function serialize(state) {
@@ -1230,6 +1322,176 @@ const DETAIL = {
  skeleton:[[5,3,'#ffffff'],[10,3,'#ffffff']], orc:[[4,4,'#ffffff'],[10,4,'#ffffff']],
  chest:[[7,5,'#ffffff'],[8,5,'#ffffff']],
 };
+// ---- Detailed job figures: distinct pose, outfit, prop and expression ----
+// Drawn in a 48-unit space. Each job has its own silhouette so the seven
+// never read as one body with swapped colours.
+const JOB_ART = {
+ 'night-snack':{skin:'#f2c79b',hair:'#3b2a1e',top:'#e8833a',top2:'#c25e1e',legs:'#33415c',hat:'cap-back',prop:'skewer',pose:'crouch',mouth:'grin'},
+ 'slacker':{skin:'#eec39a',hair:'#241c2e',top:'#2f6db3',top2:'#1d4a7d',legs:'#2b2f3a',hat:'headphones',prop:'fish',pose:'lean',mouth:'smirk'},
+ 'all-nighter':{skin:'#e8d3b8',hair:'#4a3578',top:'#5a4a8a',top2:'#3d2f63',legs:'#2e2a3d',hat:'messy',prop:'mug',pose:'hunch',mouth:'yawn'},
+ 'big-eater':{skin:'#f2c79b',hair:'#2e2118',top:'#d9a441',top2:'#b07f24',legs:'#5a3d1e',hat:'chef',prop:'bowl',pose:'horse',mouth:'grin'},
+ 'off-banner':{skin:'#eec39a',hair:'#1c1626',top:'#8e1f4d',top2:'#5e1233',legs:'#241c3d',hat:'tophat',prop:'cards',pose:'stand',mouth:'smirk'},
+ 'stubborn':{skin:'#e8c39a',hair:'#4a3a26',top:'#3f7a4e',top2:'#2a5736',legs:'#33415c',hat:'helmet',prop:'shield',pose:'shield',mouth:'shout'},
+ 'lying-flat':{skin:'#f2cdb0',hair:'#5a4632',top:'#7fb3d9',top2:'#5588ad',legs:'#a8c8e0',hat:'sleepcap',prop:'pillow',pose:'sit',mouth:'sleepy'},
+};
+const JOB_IDS = Object.keys(JOB_ART);
+function drawJobFigure(x, size, id) {
+  const a = JOB_ART[id]; if (!a) return false;
+  const u = size / 48; x.save(); x.scale(u, u); x.lineJoin = 'round'; x.lineCap = 'round';
+  const OUT = '#14101c';
+  const ell = (cx,cy,rx,ry,fill,stroke=true) => { x.beginPath(); x.ellipse(cx,cy,rx,ry,0,0,7);
+    x.fillStyle = fill; x.fill(); if (stroke) { x.strokeStyle = OUT; x.lineWidth = 1; x.stroke(); } };
+  const rr = (px,py,w,h,r,fill,stroke=true) => { x.beginPath(); x.roundRect(px,py,w,h,r);
+    x.fillStyle = fill; x.fill(); if (stroke) { x.strokeStyle = OUT; x.lineWidth = 1; x.stroke(); } };
+  const limb = (x0,y0,x1,y1,w,col) => { x.strokeStyle = OUT; x.lineWidth = w + 1.6;
+    x.beginPath(); x.moveTo(x0,y0); x.lineTo(x1,y1); x.stroke();
+    x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(x0,y0); x.lineTo(x1,y1); x.stroke(); };
+  const tri = (pts,fill) => { x.beginPath(); x.moveTo(pts[0][0],pts[0][1]);
+    for (let i=1;i<pts.length;i++) x.lineTo(pts[i][0],pts[i][1]); x.closePath();
+    x.fillStyle = fill; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1; x.stroke(); };
+
+  ell(24, 45.5, 13, 2.4, 'rgba(0,0,0,.35)', false); // ground shadow
+  const sit = a.pose === 'sit', crouch = a.pose === 'crouch', hunch = a.pose === 'hunch';
+  const hipY = sit ? 38 : crouch ? 36 : 34;
+  const shoulderY = sit ? 27 : crouch ? 26 : hunch ? 24 : 23;
+  const headY = sit ? 18 : crouch ? 16.5 : hunch ? 14.5 : 13.5;
+  const lean = a.pose === 'lean' ? -2.5 : hunch ? 2 : 0;
+
+  if (id === 'off-banner') tri([[15,22],[9,44],[19,44],[18,24]], '#3d0f26'); // cape
+  if (sit) { rr(9, 34, 30, 9, 4, '#8b7fd4'); rr(9, 34, 30, 3.4, 2, '#b8a6ff'); } // sofa cushion
+
+  // legs / feet per pose
+  if (sit) { limb(19,39,11,43,4.6,a.legs); limb(29,39,37,43,4.6,a.legs);
+    ell(9.5,43.6,3,1.8,'#fff'); ell(38.5,43.6,3,1.8,'#fff'); }
+  else if (a.pose === 'horse') { limb(20,hipY,13,43,5,a.legs); limb(28,hipY,35,43,5,a.legs);
+    ell(11.5,44,3.4,1.9,'#2e2118'); ell(36.5,44,3.4,1.9,'#2e2118'); }
+  else if (crouch) { limb(20,hipY,14,40,5,a.legs); limb(14,40,16,44,4.4,a.legs);
+    limb(28,hipY,34,40,5,a.legs); limb(34,40,32,44,4.4,a.legs);
+    ell(16,44.6,3.2,1.8,'#fff'); ell(32,44.6,3.2,1.8,'#fff'); }
+  else if (a.pose === 'lean') { limb(21,hipY,19,44,4.8,a.legs); limb(27,hipY,33,40,4.8,a.legs);
+    limb(33,40,31,44,4.2,a.legs); ell(18,44.6,3.2,1.8,'#fff'); ell(31,44.6,3.2,1.8,'#f0c75e'); }
+  else { limb(20,hipY,17,44,5,a.legs); limb(28,hipY,31,44,5,a.legs);
+    ell(16,44.6,3.4,1.9,'#2e2118'); ell(32,44.6,3.4,1.9,'#2e2118'); }
+
+  // torso with shading + clothing detail
+  rr(16 + lean, shoulderY, 16, hipY - shoulderY + 3, 4, a.top);
+  rr(16 + lean, shoulderY, 5.5, hipY - shoulderY + 3, 3, 'rgba(255,255,255,.20)', false);
+  rr(27 + lean, shoulderY + 2, 5, hipY - shoulderY + 1, 3, 'rgba(0,0,0,.22)', false);
+  if (id === 'night-snack') { rr(18.5, shoulderY + 3, 11, 10, 2, '#fff7e6'); // apron
+    x.fillStyle = '#e8833a'; x.fillRect(22, shoulderY + 6, 4, 3); }
+  if (id === 'slacker') { x.strokeStyle = '#e0f2fe'; x.lineWidth = 1.1; // hoodie strings + pocket
+    x.beginPath(); x.moveTo(22,shoulderY+3); x.lineTo(21.4,shoulderY+8); x.moveTo(26,shoulderY+3); x.lineTo(26.6,shoulderY+8); x.stroke();
+    rr(19, hipY - 3, 10, 4.4, 2, a.top2); }
+  if (id === 'all-nighter') { x.fillStyle = '#f0c75e'; x.beginPath(); // moon print
+    x.arc(24, shoulderY + 6, 3.2, 0, 7); x.fill(); x.fillStyle = a.top;
+    x.beginPath(); x.arc(25.6, shoulderY + 5, 2.8, 0, 7); x.fill(); }
+  if (id === 'big-eater') { rr(17, hipY - 1, 14, 3, 1.5, '#8a3b3b'); // belt
+    ell(24, hipY + .5, 2, 1.6, '#f0c75e'); }
+  if (id === 'off-banner') { tri([[21,shoulderY+1],[27,shoulderY+1],[24,shoulderY+7]], '#fff7e6'); // shirt V
+    ell(24, shoulderY + 3.4, 1.5, 1.5, '#f0c75e'); }
+  if (id === 'stubborn') { rr(17, shoulderY + 2, 14, 3, 1.5, '#c0c8d8'); // armour trim
+    ell(24, shoulderY + 6, 2.2, 2.2, '#f0c75e'); }
+  if (id === 'lying-flat') { x.fillStyle = '#fff'; // pyjama stars
+    for (const [sx,sy] of [[20,30],[27,28],[23,34]]) { x.fillRect(sx,sy,2,2); } }
+
+  // arms + props per pose
+  const shL = [17 + lean, shoulderY + 3], shR = [31 + lean, shoulderY + 3];
+  if (id === 'night-snack') { limb(...shL, 11, 33, 4.4, a.top); ell(10.6,33.6,2.2,2.2,a.skin);
+    limb(...shR, 38, 18, 4.4, a.top); ell(38.6,17.4,2.3,2.3,a.skin);
+    limb(38.6,17.4,44,7,1.4,'#c9a86a'); // skewer raised
+    for (let i=0;i<3;i++) ell(42.6-i*1.7, 9.6+i*2.6, 2.5, 2.1, ['#e06a6a','#e6a15c','#8a3b3b'][i]);
+    x.fillStyle = '#ffb347'; x.beginPath(); x.arc(44.6,5.6,2.1,0,7); x.fill();
+    x.fillStyle = '#ff5c4d'; x.beginPath(); x.arc(44.6,5.2,1.1,0,7); x.fill(); }
+  else if (id === 'slacker') { limb(...shL, 12, 30, 4.4, a.top); ell(11.6,30.6,2.2,2.2,a.skin);
+    limb(...shR, 37, 27, 4.4, a.top); ell(37.6,27.4,2.3,2.3,a.skin);
+    ell(40,24,5.4,3.2,'#67e8f9'); tri([[44.6,24],[47,20.6],[47,27.4]],'#0ea5e9'); // fish over shoulder
+    ell(37.4,23.2,1,1,'#14101c',false); }
+  else if (id === 'all-nighter') { limb(...shL, 19, 32, 4.4, a.top); limb(...shR, 29, 32, 4.4, a.top);
+    rr(19.5, 28.5, 9, 7, 2, '#e8e2d0'); rr(20.5, 29.5, 7, 2, 1, '#6a4632'); // mug, both hands
+    ell(19.6,32,2.1,2.1,a.skin); ell(28.4,32,2.1,2.1,a.skin);
+    x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 1.1;
+    x.beginPath(); x.moveTo(22,26.5); x.quadraticCurveTo(20.6,24,22,21.6);
+    x.moveTo(26,26.5); x.quadraticCurveTo(27.4,24,26,21.6); x.stroke();
+    ell(39,15,4.4,5,'#5a4a8a'); ell(37.4,13.6,1.7,1.7,'#fef3c7'); ell(40.6,13.6,1.7,1.7,'#fef3c7'); // owl
+    ell(37.4,13.6,.7,.7,'#14101c',false); ell(40.6,13.6,.7,.7,'#14101c',false);
+    tri([[38,16],[40,16],[39,17.6]],'#f0c75e'); }
+  else if (id === 'big-eater') { limb(...shL, 13, 29, 4.8, a.top); limb(...shR, 35, 29, 4.8, a.top);
+    ell(12.6,29.6,2.3,2.3,a.skin); ell(35.4,29.6,2.3,2.3,a.skin);
+    ell(24,29.5,11.5,4.6,'#3a5a8a'); ell(24,27.6,10.6,3.6,'#fff'); // huge rice bowl
+    ell(20,26.4,3.4,2,'#fff'); ell(27,26,3.8,2.2,'#fff');
+    limb(33,26,40,18,1.3,'#8a5a2e'); limb(34.6,27,42,20,1.3,'#8a5a2e'); } // chopsticks
+  else if (id === 'off-banner') { limb(...shL, 13, 34, 4.4, a.top); ell(12.6,34.6,2.2,2.2,a.skin);
+    limb(...shR, 38, 16, 4.4, a.top); ell(38.6,15.4,2.3,2.3,a.skin);
+    for (let i=-1;i<=1;i++) { x.save(); x.translate(40,11); x.rotate(i*.42); // card fan
+      rr(-3,-7,6,9,1.2, i===0?'#ff3b6b':'#fff7e6'); x.fillStyle='#f0c75e'; x.fillRect(-1,-4.4,2,2); x.restore(); } }
+  else if (id === 'stubborn') { limb(...shR, 38, 24, 4.6, a.top); ell(38.6,23.4,2.5,2.5,a.skin); // fist up
+    limb(...shL, 14, 30, 4.6, a.top);
+    x.beginPath(); x.moveTo(5,20); x.lineTo(19,20); x.lineTo(19,33); x.quadraticCurveTo(19,40,12,43);
+    x.quadraticCurveTo(5,40,5,33); x.closePath(); x.fillStyle = '#3f7a4e'; x.fill();
+    x.strokeStyle = OUT; x.lineWidth = 1.2; x.stroke();
+    x.beginPath(); x.moveTo(7.4,22.4); x.lineTo(16.6,22.4); x.lineTo(16.6,32.4);
+    x.quadraticCurveTo(16.6,37.6,12,40); x.quadraticCurveTo(7.4,37.6,7.4,32.4); x.closePath();
+    x.fillStyle = '#2a5736'; x.fill();
+    ell(12,29,2.6,2.6,'#f0c75e'); x.fillStyle = '#f0c75e'; x.fillRect(11,23,2,11); }
+  else if (id === 'lying-flat') { limb(...shL, 13, 34, 4.4, a.top); limb(...shR, 35, 34, 4.4, a.top);
+    rr(15, 28, 18, 10, 4.6, '#e0f2fe'); rr(15, 28, 18, 3.4, 2, '#fff'); //抱枕
+    ell(24,33,3,2.4,'#fda4af',false); ell(13.4,34.6,2.2,2.2,a.skin); ell(34.6,34.6,2.2,2.2,a.skin); }
+
+  // head + face
+  const hx = 24 + lean;
+  ell(hx, headY, 8.6, 7.8, a.skin);
+  ell(hx - 5.6, headY + 3.4, 2.3, 1.5, '#fda4af', false); // blush
+  ell(hx + 5.6, headY + 3.4, 2.3, 1.5, '#fda4af', false);
+  const sleepy = a.mouth === 'sleepy' || a.mouth === 'yawn';
+  for (const ex of [hx - 3.2, hx + 3.2]) {
+    if (sleepy) { x.strokeStyle = OUT; x.lineWidth = 1.2; x.beginPath();
+      x.arc(ex, headY + .4, 1.9, .25, Math.PI - .25); x.stroke(); }
+    else { ell(ex, headY + .4, 1.55, 2, '#14101c', false); ell(ex - .5, headY - .4, .55, .55, '#fff', false); }
+  }
+  x.strokeStyle = OUT; x.lineWidth = 1.1; // brows
+  x.beginPath();
+  if (id === 'stubborn') { x.moveTo(hx-5,headY-3.4); x.lineTo(hx-1.4,headY-2.2);
+    x.moveTo(hx+5,headY-3.4); x.lineTo(hx+1.4,headY-2.2); }
+  else { x.moveTo(hx-5,headY-3); x.quadraticCurveTo(hx-3.2,headY-3.9,hx-1.4,headY-3);
+    x.moveTo(hx+1.4,headY-3); x.quadraticCurveTo(hx+3.2,headY-3.9,hx+5,headY-3); }
+  x.stroke();
+  if (id === 'all-nighter') { ell(hx-3.2,headY+3.1,2.3,1.1,'rgba(90,74,138,.55)',false); // dark circles
+    ell(hx+3.2,headY+3.1,2.3,1.1,'rgba(90,74,138,.55)',false); }
+  x.strokeStyle = OUT; x.lineWidth = 1.2; x.beginPath(); // mouth
+  if (a.mouth === 'grin') { x.arc(hx, headY + 3.4, 2.7, .15, Math.PI - .15); x.stroke();
+    x.fillStyle = '#fff'; x.fillRect(hx - 2.2, headY + 3.9, 4.4, 1.3); }
+  else if (a.mouth === 'smirk') { x.moveTo(hx - 2.2, headY + 4.6);
+    x.quadraticCurveTo(hx + 1, headY + 5.8, hx + 3, headY + 3.8); x.stroke(); }
+  else if (a.mouth === 'shout') { ell(hx, headY + 4.6, 2.1, 2.5, '#7f1d1d'); ell(hx, headY + 5.8, 1.3, 1, '#fda4af', false); }
+  else if (a.mouth === 'yawn') { ell(hx, headY + 4.8, 2.3, 2.7, '#7f1d1d'); }
+  else { x.arc(hx, headY + 3.8, 1.7, .2, Math.PI - .2); x.stroke(); }
+
+  // hair / hats
+  if (a.hat === 'cap-back') { x.beginPath(); x.arc(hx, headY - 2.6, 8.4, Math.PI, 0);
+    x.closePath(); x.fillStyle = '#e11d48'; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1; x.stroke();
+    rr(hx - 14.5, headY - 4.6, 7, 2.6, 1.3, '#be123c'); ell(hx, headY - 10.6, 1.7, 1.4, '#f0c75e'); }
+  else if (a.hat === 'headphones') { x.beginPath(); x.arc(hx, headY - 1, 9.6, Math.PI * 1.02, Math.PI * 1.98);
+    x.strokeStyle = '#14101c'; x.lineWidth = 2.4; x.stroke();
+    rr(hx - 11.4, headY - 3.4, 4.4, 8, 2, '#0ea5e9'); rr(hx + 7, headY - 3.4, 4.4, 8, 2, '#0ea5e9');
+    x.beginPath(); x.arc(hx, headY - 4.6, 8.2, Math.PI, 0); x.closePath();
+    x.fillStyle = a.hair; x.fill(); }
+  else if (a.hat === 'messy') { for (let i = 0; i < 7; i++) { const ang = Math.PI + i * .5;
+      tri([[hx + Math.cos(ang) * 7.6, headY - 3 + Math.sin(ang) * 4],
+           [hx + Math.cos(ang + .24) * 11.6, headY - 6.4 + Math.sin(ang) * 6],
+           [hx + Math.cos(ang + .48) * 7.6, headY - 3 + Math.sin(ang + .48) * 4]], a.hair); } }
+  else if (a.hat === 'chef') { ell(hx - 4.6, headY - 8.6, 4.6, 4.2, '#fff'); ell(hx + 4.6, headY - 8.6, 4.6, 4.2, '#fff');
+    ell(hx, headY - 10.6, 5.2, 4.6, '#fff'); rr(hx - 8.4, headY - 7.6, 16.8, 4, 1.6, '#e8e2d0'); }
+  else if (a.hat === 'tophat') { rr(hx - 6.4, headY - 15.4, 12.8, 10.4, 1.6, '#241c3d');
+    rr(hx - 6.4, headY - 8.6, 12.8, 3, 1, '#ff3b6b'); ell(hx, headY - 5.4, 10.6, 2.4, '#241c3d'); }
+  else if (a.hat === 'helmet') { x.beginPath(); x.arc(hx, headY - 2.2, 9.2, Math.PI, 0);
+    x.closePath(); x.fillStyle = '#c0c8d8'; x.fill(); x.strokeStyle = OUT; x.lineWidth = 1; x.stroke();
+    rr(hx - 9.2, headY - 3.4, 18.4, 2.6, 1.2, '#9aa6ba');
+    for (let i = 0; i < 4; i++) ell(hx - 1 + i * .8, headY - 11.6 + Math.abs(i - 1.5), 2.2, 3.4, '#7ee08a'); }
+  else if (a.hat === 'sleepcap') { tri([[hx - 8.4, headY - 4], [hx + 6, headY - 6], [hx + 13.4, headY + 3]], '#7fb3d9');
+    rr(hx - 8.8, headY - 7.4, 17.6, 3.2, 1.6, '#e0f2fe'); ell(hx + 13.8, headY + 3.8, 2.6, 2.6, '#fff'); }
+  x.restore(); return true;
+}
+
 const cache = new Map();
 // 48x48 canvas: each logical pixel gets highlight / shade sub-pixels so
 // portraits and map sprites read as shaded pixel art, not flat blocks.
@@ -1240,6 +1502,7 @@ function spriteCanvas(kind) {
   while (grid.length < 16) grid.push(Array(16).fill('.'));
   const c = document.createElement('canvas'); c.width = 96; c.height = 96;
   if (kind === 'guidecat' || kind === 'tuantuan') { drawCuteTuantuan(c.getContext('2d'), 96); cache.set(kind, c); return c; }
+  if (JOB_ART[kind]) { drawJobFigure(c.getContext('2d'), 96, kind); cache.set(kind, c); return c; }
   const x = c.getContext('2d');
   const at = (i, j) => (grid[j] && grid[j][i]) || '.';
   for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
@@ -1334,7 +1597,16 @@ function drawSkillIcon(canvas, skillName) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
-  paintMotif(ctx, skillIconMotif(skillName), 2, 2, canvas.width - 4);
+  const motif = skillIconMotif(skillName), size = canvas.width - 8;
+  // dark silhouette offset = chunky pixel outline; then motif; then sparkle
+  ctx.save(); ctx.globalAlpha = .55; ctx.filter = 'brightness(0)';
+  const tmp = document.createElement('canvas'); tmp.width = tmp.height = canvas.width;
+  paintMotif(tmp.getContext('2d'), motif, 4, 4, size);
+  ctx.drawImage(tmp, 1.6, 2.2); ctx.restore();
+  paintMotif(ctx, motif, 4, 4, size);
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  ctx.fillRect(canvas.width - 11, 5, 2, 6); ctx.fillRect(canvas.width - 13, 7, 6, 2);
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(5, 5, 10, 2);
 }
 
 // ---- Card art: rarity scene + pixel motif per card ----
@@ -1408,13 +1680,51 @@ function drawCardArt(canvas, card) {
     ctx.fillStyle = col; ctx.fillRect(ox + x * u, oy + y * u, Math.ceil(w * u), Math.ceil(h * u));
   }
 }
+const flashCache = new Map();
+function flashCanvas(kind) {
+  if (flashCache.has(kind)) return flashCache.get(kind);
+  const src = spriteCanvas(kind), c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const x = c.getContext('2d'); x.drawImage(src, 0, 0);
+  x.globalCompositeOperation = 'source-in'; x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
+  flashCache.set(kind, c); return c;
+}
 function drawSprite(ctx, kind, px, py, size, flip = false, alpha = 1, flash = false) {
-  const img = spriteCanvas(kind);
+  const img = flash ? flashCanvas(kind) : spriteCanvas(kind);
   ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = false;
   if (flip) { ctx.translate(px + size, py); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, size, size); }
   else ctx.drawImage(img, px, py, size, size);
-  if (flash) { ctx.globalCompositeOperation = 'source-atop'; }
   ctx.restore();
+}
+// Big detailed portrait for the job-draw / confirm screens.
+function drawJobPortrait(canvas, jobId) {
+  const ctx = canvas.getContext('2d'), W2 = canvas.width, H2 = canvas.height;
+  ctx.clearRect(0, 0, W2, H2); ctx.imageSmoothingEnabled = false;
+  let seed = 987654321; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 52; i++) { ctx.fillStyle = i % 5 ? 'rgba(255,255,255,.55)' : '#fef3c7';
+    ctx.fillRect(Math.floor(rnd() * W2 / 3) * 3, Math.floor(rnd() * H2 * .72 / 3) * 3, 3, 3); }
+  ctx.fillStyle = 'rgba(240,199,94,.20)';
+  ctx.beginPath(); ctx.arc(W2 / 2, H2 * .46, W2 * .36, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(240,199,94,.55)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(W2 / 2, H2 * .46, W2 * .36, 0, 7); ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,.42)';
+  ctx.beginPath(); ctx.ellipse(W2 / 2, H2 * .93, W2 * .32, H2 * .045, 0, 0, 7); ctx.fill();
+  const size = Math.min(W2, H2) * .94;
+  drawJobFigure(ctx, size, jobId);
+  // sparkles around the prop side
+  ctx.fillStyle = '#fef3c7';
+  for (const [sx, sy] of [[.82,.16],[.9,.3],[.14,.22]]) {
+    const cx = W2 * sx, cy = H2 * sy;
+    ctx.fillRect(cx - 1, cy - 6, 2, 12); ctx.fillRect(cx - 6, cy - 1, 12, 2); }
+}
+// Pixel motif as a standalone canvas (projectiles, impact icons).
+const motifCache = new Map();
+function motifCanvas(motif) {
+  if (motifCache.has(motif)) return motifCache.get(motif);
+  const c = document.createElement('canvas'); c.width = 48; c.height = 48;
+  const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+  paintMotif(ctx, motif, 3, 3, 42);
+  motifCache.set(motif, c); return c;
 }
 
 // ---- audio.js ----
@@ -1435,7 +1745,66 @@ function tone(freq, dur, type = 'square', vol = 0.05, slide = 0, delay = 0) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
 }
+function noise(dur, vol = 0.05, freq = 1200, delay = 0, type = 'bandpass') {
+  if (muted) return; const a = actx(); if (!a) return;
+  const t = a.currentTime + delay, len = Math.max(1, a.sampleRate * dur);
+  const buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = a.createBufferSource(); src.buffer = buf;
+  const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = 0.9;
+  const g = a.createGain(); g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(a.destination); src.start(t);
+}
+// Distinct voice per move: [ [freq,dur,type,vol,slide,delay], ... ] plus noise spec.
+const VOICES = {
+ // 7 job basic attacks
+ 'atk-night-snack':{n:[.16,.05,2600],t:[[880,.07,'square',.045,420],[1320,.06,'square',.035,-300,.05]]},
+ 'atk-slacker':{n:[.14,.07,700],t:[[300,.12,'triangle',.06,-140],[180,.1,'sine',.05,-60,.06]]},
+ 'atk-all-nighter':{t:[[1046,.16,'sine',.05,-260],[784,.18,'sine',.04,-120,.09]]},
+ 'atk-big-eater':{n:[.1,.04,1800],t:[[520,.14,'triangle',.07,-220],[260,.16,'sine',.06,-80,.05]]},
+ 'atk-off-banner':{n:[.12,.045,3400],t:[[1568,.08,'square',.04,-700]]},
+ 'atk-stubborn':{t:[[392,.09,'square',.06,120],[392,.09,'square',.06,180,.1],[523,.12,'square',.055,60,.2]]},
+ 'atk-lying-flat':{n:[.22,.035,500],t:[[440,.18,'sine',.04,-140]]},
+ // 21 skill effects
+ 'fx-drumstick':{t:[[523,.1,'triangle',.05],[659,.1,'triangle',.05,0,.08],[784,.14,'triangle',.05,0,.16]]},
+ 'fx-chili':{n:[.3,.07,2000],t:[[180,.24,'sawtooth',.07,300]]},
+ 'fx-skewer':{n:[.2,.06,2800],t:[[988,.1,'square',.05,300],[740,.12,'square',.04,-200,.07]]},
+ 'fx-fish':{n:[.18,.05,650],t:[[340,.16,'sine',.05,180]]},
+ 'fx-keyboard':{t:[[1200,.04,'square',.045],[1000,.04,'square',.045,0,.06],[1300,.04,'square',.045,0,.12],[900,.05,'square',.045,0,.18]]},
+ 'fx-clock':{t:[[1568,.07,'sine',.05],[1568,.07,'sine',.05,0,.12],[2093,.12,'sine',.05,0,.24]]},
+ 'fx-coffee':{n:[.24,.03,900],t:[[440,.2,'sine',.05,330],[880,.16,'sine',.04,0,.12]]},
+ 'fx-closed-eye':{t:[[220,.26,'sawtooth',.07,-90],[110,.3,'triangle',.06,-30,.04]]},
+ 'fx-owl':{t:[[587,.14,'sine',.055,-80],[587,.18,'sine',.055,-120,.18]]},
+ 'fx-rice':{t:[[440,.1,'triangle',.05],[554,.1,'triangle',.05,0,.09],[659,.1,'triangle',.05,0,.18],[880,.16,'triangle',.05,0,.27]]},
+ 'fx-bowl-hit':{n:[.12,.06,1500],t:[[660,.16,'triangle',.07,-330],[330,.18,'sine',.05,-110,.04]]},
+ 'fx-plate':{n:[.26,.05,2200],t:[[784,.2,'triangle',.05,-260]]},
+ 'fx-card-star':{n:[.16,.05,3200],t:[[1046,.1,'square',.05,520],[1568,.12,'square',.045,0,.08]]},
+ 'fx-target':{n:[.12,.05,3000],t:[[1760,.1,'square',.05,-900]]},
+ 'fx-rainbow':{t:[[523,.12,'sine',.05],[659,.12,'sine',.05,0,.08],[784,.12,'sine',.05,0,.16],[1046,.18,'sine',.055,0,.24]]},
+ 'fx-shield':{t:[[330,.2,'triangle',.06,110],[495,.22,'triangle',.045,0,.08]]},
+ 'fx-speech':{t:[[466,.08,'square',.06,140],[466,.08,'square',.06,200,.09],[622,.12,'square',.055,80,.18]]},
+ 'fx-flag':{t:[[392,.12,'square',.05],[523,.12,'square',.05,0,.1],[659,.18,'square',.055,0,.2]]},
+ 'fx-sofa':{t:[[349,.22,'sine',.05,90],[523,.2,'sine',.04,0,.14]]},
+ 'fx-pillow':{n:[.28,.06,600],t:[[300,.2,'sine',.05,-90]]},
+ 'fx-snail':{t:[[262,.3,'sine',.045,70],[330,.3,'sine',.04,0,.16]]},
+ // enemy hit reactions
+ 'hit-rat':{t:[[1800,.09,'square',.045,-700],[2200,.07,'square',.035,-600,.06]]},
+ 'hit-goblin':{t:[[300,.12,'sawtooth',.06,-130]]},
+ 'hit-skeleton':{n:[.16,.07,2600],t:[[900,.05,'square',.04,-300],[700,.05,'square',.035,-200,.06]]},
+ 'hit-archer':{t:[[620,.12,'triangle',.055,-240]]},
+ 'hit-orc':{t:[[130,.2,'sawtooth',.08,-40],[98,.22,'triangle',.07,-20,.05]]},
+ 'hit-wraith':{t:[[880,.3,'sine',.05,-420],[1320,.26,'sine',.03,-500,.06]]},
+ 'hit-boss':{t:[[196,.24,'sawtooth',.08,-50],[147,.26,'triangle',.07,-30,.06]]},
+ 'hit-cerberus':{t:[[220,.1,'sawtooth',.07,-80],[262,.1,'sawtooth',.07,-90,.09],[330,.14,'sawtooth',.07,-120,.18]]},
+ 'hit-demon':{t:[[466,.2,'sawtooth',.06,-180],[311,.24,'triangle',.055,-90,.08]]},
+ 'hit-tuantuan':{t:[[880,.14,'sine',.055,220],[1175,.16,'sine',.05,-380,.11]]},
+ 'denied':{t:[[220,.1,'square',.045,-40],[185,.13,'square',.045,-30,.09]]},
+ 'crit':{n:[.14,.06,3600],t:[[1568,.12,'square',.055,700]]},
+};
 function sfx(name) {
+  const v = VOICES[name];
+  if (v) { if (v.n) noise(v.n[0], v.n[1], v.n[2]); for (const a of v.t || []) tone(...a); return; }
   if (muted) return;
   switch (name) {
     case 'step': tone(140 + Math.random() * 40, 0.05, 'triangle', 0.02); break;
@@ -1472,12 +1841,17 @@ function sfx(name) {
 
 // ---- main.js ----
 
+
+
+
+
 const cv = document.getElementById('game'), ctx = cv.getContext('2d');
 const TS = 48, VIEW_W = cv.width / TS, VIEW_H = cv.height / TS; let camX = 0, camY = 0;
 const $ = id => document.getElementById(id);
 const hud = $('hud'), logEl = $('log'), seedInput = $('seed'), equipEl = $('equip');
 const overlay = $('overlay'), overlayCard = $('overlay-card');
 let state, facing = 1, anim = null, particles = [], floaters = [], ash = [], shake = 0, pathQueue = [], projectiles = [], afterimages = [], confirmed = false, guideTimer = 0;
+let hitFx = [], fxRings = [], playerHitAt = 0, lunge = null;
 
 // Floor themes (presentation only): [wallTop, wallFace, floorA, floorB, dim]
 const THEMES = [
@@ -1513,6 +1887,14 @@ function guideCheck(before) {
   if (before && state.kills === undefined) return;
 }
 
+// Greyed-out action clicked: shake, denied buzz, Tuantuan explains why.
+// The action itself never runs, so display and core logic stay in agreement.
+function denied(btn, reason) {
+  if (btn) { btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake'); }
+  sfx('denied');
+  if (reason) guideSay(null, reason);
+  renderHud();
+}
 function snapshot() {
   const m = new Map();
   m.set('player', { x: state.player.x, y: state.player.y });
@@ -1534,15 +1916,35 @@ function floater(x, y, text, color) {
 
 function feedback(before) {
   const p = state.player, newLogs = state.log.slice(before.logLen).join(' ');
-  if (p.hp < before.hp) { floater(p.x, p.y, `-${before.hp - p.hp}`, '#ff5c4d'); shake = 5; burst(p.x, p.y, '#ff5c4d', 10); sfx('hurt'); }
+  if (p.hp < before.hp) { floater(p.x, p.y, `-${before.hp - p.hp}`, '#ff5c4d'); shake = 5; burst(p.x, p.y, '#ff5c4d', 12); sfx('hurt'); playerHitAt = performance.now(); }
+  // Each hit plays its own move: job/skill sound + projectile motif, then
+  // the struck enemy's own reaction sound, burst colour and cry.
+  const hits = state.lastHits || [];
+  hits.forEach((h, hi) => {
+    const motif = h.source === 'basic' ? h.attack.motif : skillIconMotif(h.skillName);
+    const color = h.source === 'basic' ? h.attack.color : h.fx.color;
+    projectiles.push({ x0: h.fromX, y0: h.fromY, x1: h.x, y1: h.y, t: 0, motif, color });
+    if (h.source === 'basic') lunge = { dx: Math.sign(h.x - h.fromX), dy: Math.sign(h.y - h.fromY), t0: performance.now() };
+    hitFx.push({ x: h.x, y: h.y, name: h.name, t0: performance.now() + 110, crit: h.crit,
+      killed: h.killed, dx: Math.sign(h.x - h.fromX), dy: Math.sign(h.y - h.fromY), color: h.hitFx.color });
+    setTimeout(() => {
+      burst(h.x, h.y, h.hitFx.color, h.crit ? 22 : 12);
+      burst(h.x, h.y, color, h.crit ? 14 : 7);
+      floater(h.x, h.y, `${h.crit ? '暴击 ' : ''}-${h.damage} ${h.hitFx.label}`, h.crit ? '#ff8fab' : '#ffd166');
+      sfx(h.hitFx.sfx); if (h.crit) sfx('crit');
+      if (h.killed) for (let i = 0; i < 42; i++) ash.push({ x: h.x * TS + 6 + Math.random() * (TS - 12),
+        y: h.y * TS + TS - Math.random() * TS * .7, vx: (Math.random() - .5) * .7,
+        vy: -.35 - Math.random() * .8, life: 1, size: 2 + Math.random() * 4,
+        color: [h.hitFx.color, '#9aa6ba', '#6a7288', '#4a4238'][i % 4] });
+    }, 110 + hi * 70);
+  });
   for (const [e, hp] of before.enemies) {
-    if (!state.enemies.includes(e)) { burst(e.x, e.y, '#e06a6a', 14); floater(e.x, e.y, `+${e.xp} XP`, '#f0c75e');
+    if (!state.enemies.includes(e) && !hits.some(h => h.killed && h.x === e.x && h.y === e.y)) {
+      burst(e.x, e.y, '#e06a6a', 14);
       for (let i = 0; i < 42; i++) ash.push({ x: e.x * TS + 6 + Math.random() * (TS - 12), y: e.y * TS + TS - Math.random() * TS * .7,
         vx: (Math.random() - .5) * .7, vy: -.35 - Math.random() * .8, life: 1, size: 2 + Math.random() * 4,
         color: ['#9aa6ba','#6a7288','#4a4238','#c0c8d8'][i % 4] }); }
-    else if (e.hp < hp) { floater(e.x, e.y, `-${hp - e.hp}`, '#ffd166'); burst(e.x, e.y, '#ffd166', 7); sfx('hit');
-      const ATK_EMOJI = {'night-snack':'🍜','slacker':'🐟','all-nighter':'🌙','big-eater':'🍚','off-banner':'🃏','stubborn':'💬','lying-flat':'🛏️'};
-      projectiles.push({x0:state.player.x,y0:state.player.y,x1:e.x,y1:e.y,t:0,emoji:ATK_EMOJI[state.player.job.id]||'⚔️'}); }
+    if (!state.enemies.includes(e)) floater(e.x, e.y, `+${e.xp} XP`, '#f0c75e');
   }
   if (p.kills > before.kills) sfx('kill');
   if (p.gold > before.gold) { floater(p.x, p.y, `+${p.gold - before.gold} gold`, '#ffd166'); sfx('pickup'); }
@@ -1559,8 +1961,10 @@ function feedback(before) {
   if (state.won) sfx('win'); else if (state.over) sfx('die');
 }
 
-function doAct(a) {
+function doAct(a, btn) {
   if (!confirmed) return;
+  const gate = { potion:'potion', descend:'descend', dodge:'dodge', chest:'chest' }[a.type];
+  if (gate) { const st = actionState(state)[gate]; if (!st.enabled) return denied(btn, st.reason); }
   if (state.over && a.type !== 'restart') return;
   const before = snapshot();
   const consumed = act(state, a);
@@ -1606,12 +2010,32 @@ function renderRoute() {
     `<span style="color:#8a8068">选路走：👹精英更凶更赚 · 🛒小卖部 · 🛏️休息回血 · 🎁宝藏 · 🧩记忆房拼故事。团团还会伸爪子改墙。</span></div>`;
 }
 function allocButtonsHTML(totals) {
+  const can = actionState(state).allocate;
   return [['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']]
     .map(([k, label]) => {
       const step = k === 'hp' ? 6 : k === 'crit' || k === 'speed' ? 2 : 1;
       const suffix = (k === 'crit' || k === 'speed') ? '%' : '';
-      return `<button type="button" data-alloc="${k}">${label} +1<br><small>总 ${totals[k]}${suffix} → ${totals[k] + step}${suffix}</small></button>`;
+      const locked = can.enabled ? '' : ` class="locked" aria-disabled="true" title="${can.reason}"`;
+      return `<button type="button" data-alloc="${k}"${locked}>${label} +1<br><small>总 ${totals[k]}${suffix} → ${totals[k] + step}${suffix}${can.enabled ? '' : ' · 无技能点'}</small></button>`;
     }).join('');
+}
+function setLocked(el, st, label) {
+  if (!el) return;
+  el.classList.toggle('locked', !st.enabled);
+  el.setAttribute('aria-disabled', String(!st.enabled));
+  el.title = st.enabled ? '' : st.reason;
+  if (label) el.innerHTML = label;
+}
+function updateActionButtons() {
+  const p = state.player, st = actionState(state);
+  const foe = state.enemies.filter(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) === 1)
+    .sort((a, b) => a.hp - b.hp)[0];
+  setLocked($('attackbtn'), st.attack,
+    foe ? `⚔️ ${p.job.attack.name} · 打 ${foe.name}` : `⚔️ 攻击 ATTACK<small> · 旁边没怪</small>`);
+  setLocked($('potion'), st.potion, `🧪 Potion (Q) · ${p.potions}瓶${p.hp >= p.maxHp ? ' · 满血' : ''}`);
+  setLocked($('descend'), st.descend, `⬇ Descend (&gt;)${st.descend.enabled ? '' : ' · 不在楼梯上'}`);
+  setLocked($('dodge'), st.dodge, `💨 闪避 Dodge${state.dodgeCd ? ` · 冷却${state.dodgeCd}` : ''}`);
+  setLocked($('chest'), st.chest, `🎁 开宝箱 (F)${st.chest.enabled ? '' : ' · 附近没有'}`);
 }
 
 function renderHud() {
@@ -1627,7 +2051,7 @@ function renderHud() {
     `🗡️ <b>${p.weapon.name}</b> · ATK +${p.weapon.atk}<br>` +
     `🛡️ <b>${p.armor.name}</b> · DEF +${p.armor.def}<br>` +
     `<span style="color:#8a8068">Better gear auto-equips on pickup; weaker finds are discarded and noted in the chronicle.</span>`;
-  $('job').innerHTML = `${p.job.emoji} <b>${p.job.name}</b> · ${p.job.en}<br><span style="color:#8a8068">${p.job.desc}</span>`;
+  $('job').innerHTML = `${p.job.emoji} <b>${p.job.name}</b> · ${p.job.en}<br><span style="color:#8a8068">${p.job.desc}</span><br>普攻：<b>${p.job.attack.name}</b> · ${p.job.attack.desc}`;
   const uniq = new Set(p.cards).size;
   $('build').innerHTML =
     `💎 碎片 <b>${p.shards}</b>（抽卡10/次，杀怪掉） · ✨ 技能点 <b>${p.skillPoints}</b><br>` +
@@ -1635,24 +2059,30 @@ function renderHud() {
     `🌈 保底 <b>${p.pity}/10</b><span class="meter pity"><i style="width:${p.pity*10}%"></i></span> ` +
     (p.pity>=9 ? `<b style="color:#ff8fab">下一抽必出 SR 或以上！</b>` : `还差 <b>${10-p.pity}</b> 抽必出 SR+`) +
     `<br><span style="color:#8a8068">保底保的是稀有度（SR/SSR/UR），不是技能点：没出SR+时每抽保底+1，出SR+立刻清零；技能点照常按卡面给。</span>` +
-    `<button type="button" id="drawbtn">🎰 抽卡 Draw (G) · 10💎</button>` +
+    `<button type="button" id="drawbtn"${actionState(state).draw.enabled ? '' : ' class="locked" aria-disabled="true"'}>🎰 抽卡 Draw (G) · 10💎${actionState(state).draw.enabled ? '' : ` · 还差${10 - p.shards}碎片`}</button>` +
     `<div class="alloc">` + allocButtonsHTML(totalStats(state)) +
     `</div><span style="color:#8a8068">抽到卡得技能点，点上面自由加点，数值立刻涨给你看。</span>`;
   $('drawbtn').onclick = drawCard;
   document.querySelectorAll('#build [data-alloc]').forEach(b => b.onclick = () => {
-    if (!state.player.skillPoints) { guideSay(null, '技能点是0啦。先抽卡（10碎片）或打怪攒碎片，团团陪你攒。'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+    const st = actionState(state).allocate;
+    if (!st.enabled) return denied(b, st.reason);
     doAct({ type: 'allocate', stat: b.dataset.alloc }); sfx('allocate');
     if (state.lastAlloc) floater(state.player.x, state.player.y, `${state.lastAlloc.label} ${state.lastAlloc.totalBefore}→${state.lastAlloc.totalAfter}`, '#7ee08a');
   });
-  $('skills').innerHTML = p.job.skills.map((sk, i) =>
-    `<button type="button" data-skill="${i}" class="skillbtn kind-${sk.kind}" ${p.cooldowns[i] ? 'disabled' : ''} title="${sk.desc}"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1}${p.cooldowns[i] ? ' · 冷却' + p.cooldowns[i] : ' · 就绪'}</small></span></button>`).join('');
+  const skillStates = actionState(state).skills;
+  $('skills').innerHTML = p.job.skills.map((sk, i) => {
+    const st = skillStates[i];
+    const why = st.enabled ? '就绪' : p.cooldowns[i] ? `冷却${p.cooldowns[i]}回合`
+      : sk.kind === 'heal' ? '满血不用' : '附近没怪';
+    return `<button type="button" data-skill="${i}" class="skillbtn kind-${sk.kind}${st.enabled ? '' : ' locked'}" aria-disabled="${!st.enabled}" title="${st.enabled ? sk.desc : st.reason}"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1} · ${why}</small></span></button>`;
+  }).join('');
   document.querySelectorAll('[data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
   document.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => useSkill(+b.dataset.skill));
   const boss = state.enemies.find(e => e.kind === 'boss' && state.visible.has(e.x + ',' + e.y));
   $('bossbar').hidden = !boss;
   if (boss) { $('bossfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
     $('bossbar').firstChild.textContent = '👑 ' + boss.name + ' '; }
-  renderRoute(); drawMinimap(); drawGuideCat();
+  renderRoute(); drawMinimap(); drawGuideCat(); updateActionButtons();
   logEl.innerHTML = state.log.slice(-14).map(m => `<div>${m}</div>`).join('');
   logEl.scrollTop = logEl.scrollHeight;
   if (state.over) {
@@ -1776,7 +2206,14 @@ function draw(now) {
     const bob = Math.sin(now / 420 + it.x) * 1.6;
     ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath();
     ctx.ellipse(it.x * TS + TS / 2, it.y * TS + TS - 3, TS * .3, 3, 0, 0, 7); ctx.fill();
+    const glowCol = { chest:'#ffb347', potion:'#ff8fab', gold:'#f0c75e', weapon:'#8ecae6', armor:'#c0c8d8' }[it.type] || '#f0c75e';
+    ctx.strokeStyle = glowCol; ctx.globalAlpha = .45 + .3 * Math.sin(now / 320 + it.x * 2 + it.y);
+    ctx.lineWidth = 2; ctx.beginPath();
+    ctx.ellipse(it.x * TS + TS / 2, it.y * TS + TS - 4, TS * .36, 5, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
     drawSprite(ctx, it.type, it.x * TS + 2, it.y * TS + 1 + bob, TS - 4);
+    if (hash(it.x + 7, it.y + 3) % 3 === 0) { ctx.fillStyle = '#fef3c7';
+      const sx = it.x * TS + TS - 9, sy = it.y * TS + 7 + bob;
+      ctx.fillRect(sx - 1, sy - 4, 2, 8); ctx.fillRect(sx - 4, sy - 1, 8, 2); }
   }
 
   // Treasure hint: bouncing "!" over a nearby chest and over the player.
@@ -1798,25 +2235,65 @@ function draw(now) {
       ctx.beginPath(); ctx.arc(ex + TS / 2, ey + TS / 2, TS * .85, 0, 7); ctx.fill(); }
     ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath();
     ctx.ellipse(ex + TS / 2, ey + TS - 2, TS * .34, 3.5, 0, 0, 7); ctx.fill();
-    drawSprite(ctx, e.bossType || e.kind, ex + (big ? -8 : 1), ey + (big ? -12 : 0), big ? TS + 16 : TS - 2, e.x > p.x);
+    // hit state: knockback, squash and white flash for ~320ms after a strike
+    const hf = hitFx.find(h => h.name === e.name && Math.abs(h.x - e.x) <= 1 && Math.abs(h.y - e.y) <= 1 &&
+      now - h.t0 >= 0 && now - h.t0 < 340);
+    let hx = ex, hy = ey, squash = 1;
+    if (hf) { const k = (now - hf.t0) / 340, kick = Math.sin(k * Math.PI);
+      hx += hf.dx * kick * 9; hy += hf.dy * kick * 9 - kick * 3; squash = 1 - kick * .16; }
+    const size = big ? TS + 16 : TS - 2;
+    ctx.save(); ctx.translate(hx + size / 2, hy + size); ctx.scale(2 - squash > 1.16 ? 1.16 : 1 / squash, squash);
+    ctx.translate(-(hx + size / 2), -(hy + size));
+    drawSprite(ctx, e.bossType || e.kind, hx + (big ? -8 : 1), hy + (big ? -12 : 0), size, e.x > p.x, 1,
+      !!(hf && now - hf.t0 < 130));
+    ctx.restore();
+    if (hf) { ctx.fillStyle = '#fef3c7'; ctx.font = `900 ${TS * .42}px monospace`; ctx.textAlign = 'center';
+      ctx.fillText('✦', hx + TS / 2, hy - 4); }
+    // awake / asleep marker so threat state reads at a glance
+    ctx.font = `900 ${TS * .34}px monospace`; ctx.textAlign = 'center';
+    if (e.awake && Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 3) {
+      ctx.fillStyle = '#ff5c4d'; ctx.fillText('!', ex + TS - 7, ey + 12 + Math.sin(now / 220) * 2); }
+    else if (!e.awake) { ctx.fillStyle = 'rgba(184,166,255,.85)';
+      ctx.fillText('z', ex + TS - 8, ey + 11 + Math.sin(now / 600 + e.x) * 2); }
     if (e.hp < e.maxHp) {
-      ctx.fillStyle = '#120f18'; ctx.fillRect(ex + 2, ey + TS - 4, TS - 4, 4);
-      ctx.fillStyle = '#e06a6a'; ctx.fillRect(ex + 3, ey + TS - 3, (TS - 6) * Math.max(0, e.hp / e.maxHp), 2);
+      const bw = TS - 4, pct = Math.max(0, e.hp / e.maxHp);
+      ctx.fillStyle = '#120f18'; ctx.fillRect(ex + 1, ey + TS - 6, bw + 2, 6);
+      ctx.strokeStyle = hf ? '#ffd166' : '#3a3157'; ctx.lineWidth = 1;
+      ctx.strokeRect(ex + 1.5, ey + TS - 5.5, bw + 1, 5);
+      ctx.fillStyle = pct > .5 ? '#7ee08a' : pct > .25 ? '#f0c75e' : '#ff5c4d';
+      ctx.fillRect(ex + 3, ey + TS - 4, (bw - 2) * pct, 3);
+      ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(ex + 3, ey + TS - 4, (bw - 2) * pct, 1);
     }
   }
-  const [ppx, ppy] = posOf('player', p.x, p.y);
+  let [ppx, ppy] = posOf('player', p.x, p.y);
+  if (lunge && now - lunge.t0 < 240) { const k = Math.sin((now - lunge.t0) / 240 * Math.PI);
+    ppx += lunge.dx * k * 13; ppy += lunge.dy * k * 13; }
   const breathe = Math.sin(now / 520) * 1.1;
+  ctx.strokeStyle = 'rgba(240,199,94,.75)'; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.ellipse(ppx + TS / 2, ppy + TS - 3, TS * .4, 6, 0, 0, 7); ctx.stroke();
+  ctx.fillStyle = '#f0c75e'; ctx.beginPath(); // facing tick
+  ctx.moveTo(ppx + TS / 2 + facing * TS * .46, ppy + TS - 3);
+  ctx.lineTo(ppx + TS / 2 + facing * TS * .34, ppy + TS - 8);
+  ctx.lineTo(ppx + TS / 2 + facing * TS * .34, ppy + TS + 2); ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath();
   ctx.ellipse(ppx + TS / 2, ppy + TS - 2, TS * .34, 3.5, 0, 0, 7); ctx.fill();
   afterimages = afterimages.filter(a=>a.life>0);
   for (const a of afterimages) { a.life-=.04; drawSprite(ctx, p.job.id, a.x*TS+1, a.y*TS-1, TS-2, facing<0, Math.max(0,a.life*.55)); }
-  drawSprite(ctx, p.job.id, ppx + 1, ppy - 1 + breathe * .4, TS - 2, facing < 0);
+  drawSprite(ctx, p.job.id, ppx + 1, ppy - 1 + breathe * .4, TS - 2, facing < 0, 1, now - playerHitAt < 140);
   projectiles = projectiles.filter(pr => pr.t < 1);
-  ctx.font = `${TS * .72}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const pr of projectiles) { pr.t += .09;
     const px = (pr.x0 + (pr.x1 - pr.x0) * pr.t) * TS + TS / 2;
     const py = (pr.y0 + (pr.y1 - pr.y0) * pr.t) * TS + TS / 2 - Math.sin(pr.t * Math.PI) * TS * .45;
-    ctx.save(); ctx.translate(px, py); ctx.rotate(pr.t * 6.28); ctx.fillText(pr.emoji, 0, 0); ctx.restore(); }
+    if (particles.length < 240) particles.push({ x: px, y: py, vx: (Math.random() - .5) * .8,
+      vy: (Math.random() - .5) * .8, life: .7, color: pr.color || '#ffd166', size: 2.6 });
+    ctx.save(); ctx.translate(px, py); ctx.rotate(pr.t * 6.28);
+    ctx.drawImage(motifCanvas(pr.motif || 'star'), -TS * .42, -TS * .42, TS * .84, TS * .84); ctx.restore(); }
+  fxRings = fxRings.filter(r => now - r.t0 < 520);
+  for (const r of fxRings) { const k = (now - r.t0) / 520;
+    ctx.strokeStyle = r.color; ctx.globalAlpha = (1 - k) * .85; ctx.lineWidth = 3 - k * 2;
+    ctx.beginPath(); ctx.ellipse(r.x * TS + TS / 2, r.y * TS + TS / 2, TS * (.3 + k * r.r), TS * (.22 + k * r.r * .72), 0, 0, 7);
+    ctx.stroke(); ctx.globalAlpha = 1; }
+  hitFx = hitFx.filter(h => now - h.t0 < 700);
   // Torch light + vignette over the lit area.
   const grad = ctx.createRadialGradient(ppx + TS / 2, ppy + TS / 2, TS * 1.2, ppx + TS / 2, ppy + TS / 2, TS * 7.2);
   grad.addColorStop(0, 'rgba(255,190,90,.06)'); grad.addColorStop(.55, 'rgba(255,160,60,.02)');
@@ -1866,13 +2343,11 @@ function drawGuideCat() {
 }
 function drawCard() {
   if (!confirmed) return;
+  const drawSt = actionState(state).draw;
+  if (!drawSt.enabled) return denied($('drawbtn'), drawSt.reason);
   const shardsBefore = state.player.shards;
   doAct({ type: 'draw' });
-  if (state.player.shards === shardsBefore) {
-    guideSay(null, `碎片不够啦，需要10个，你只有${shardsBefore}个。去打怪或开宝箱补，别盯着卡池发呆。`);
-    const db = $('drawbtn'); if (db) { db.classList.remove('shake'); void db.offsetWidth; db.classList.add('shake'); }
-    return;
-  }
+  if (state.player.shards === shardsBefore) return;
   const d = state.lastDraw, c = d.card;
   sfx(d.guaranteed ? 'pity' : 'card' + c.rarity);
   burst(state.player.x, state.player.y, c.rarity === 'UR' ? '#ff3b6b' : '#f0c75e', 34);
@@ -1898,7 +2373,8 @@ function drawCard() {
   try { drawCardArt($('cardart'), c); } catch (e) { /* card text still shows */ }
   $('cardclose').onclick = () => { modal.hidden = true; };
   const bindCardAlloc = () => document.querySelectorAll('[data-cardalloc]').forEach(b => b.onclick = () => {
-    if (!state.player.skillPoints) { guideSay(null, '技能点用完啦。再抽一张卡，或者打怪攒碎片。');
+    const st = actionState(state).allocate;
+    if (!st.enabled) { sfx('denied'); guideSay(null, '技能点用完啦。再抽一张卡，或者打怪攒碎片。');
       b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
     doAct({ type:'allocate', stat:b.dataset.cardalloc }); sfx('allocate');
     const la = state.lastAlloc;
@@ -1916,19 +2392,29 @@ function attackNearest() {
   const foe = state.enemies.filter(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) === 1)
     .sort((a, b) => a.hp - b.hp)[0];
   if (foe) { facing = Math.sign(foe.x - p.x) || facing; doAct({ type: 'move', dx: foe.x - p.x, dy: foe.y - p.y }); return; }
-  floater(p.x, p.y, '⚔️', '#ffd166'); sfx('hit');
-  guideSay(null, '旁边没怪，挥空啦。走近了再按攻击，或者直接撞上去也行。');
+  floater(p.x, p.y, '⚔️', '#ffd166');
+  denied($('attackbtn'), actionState(state).attack.reason);
 }
 function useSkill(i) {
   if (!confirmed) return;
+  const st = actionState(state).skills[i];
+  const btn = document.querySelector(`[data-skill="${i}"]`);
+  if (!st.enabled) return denied(btn, st.reason);
   const before = snapshot();
   if (act(state, { type: 'skill', index: i })) {
     anim = { t0: performance.now(), dur: 160, from: before.pos };
-    const sk = state.player.job.skills[i];
-    burst(state.player.x, state.player.y, '#b8a6ff', 22);
-    floater(state.player.x, state.player.y, `${sk.emoji} ${sk.name}`, '#b8a6ff');
-    sfx(sk.kind === 'freedraw' ? 'cardSR' : 'skill-' + sk.kind);
-    if (sk.kind === 'freedraw' && state.lastCard) { /* card logged */ }
+    const sk = state.player.job.skills[i], p = state.player;
+    floater(p.x, p.y, `${sk.emoji} ${sk.name}`, sk.fx.color);
+    sfx(sk.fx.sfx);
+    // map effect per skill shape
+    if (sk.fx.shape === 'heal') { for (let n = 0; n < 5; n++)
+        setTimeout(() => floater(p.x + (Math.random() - .5), p.y, '+', '#7ee08a'), n * 90);
+      fxRings.push({ x: p.x, y: p.y, r: 1.1, color: '#7ee08a', t0: performance.now() }); }
+    else if (sk.fx.shape === 'shield') fxRings.push({ x: p.x, y: p.y, r: .85, color: '#8ecae6', t0: performance.now() });
+    else if (sk.fx.shape === 'rainbow') ['#ff5c4d','#f0c75e','#7ee08a','#67e8f9','#b8a6ff']
+      .forEach((c, n) => setTimeout(() => burst(p.x, p.y, c, 10), n * 80));
+    else if (sk.kind === 'blast') fxRings.push({ x: p.x, y: p.y, r: 2.1, color: sk.fx.color, t0: performance.now() });
+    else burst(p.x, p.y, sk.fx.color, 20);
     feedback(before); if (Math.random() < 0.5) actionSay('skill');
   }
   renderHud();
@@ -2016,7 +2502,7 @@ function drawJobAnimation() {
   let step = 0; const total = 16;
   const tick = () => {
     const j = step >= total ? state.player.job : JOBS[Math.floor(Math.random() * JOBS.length)];
-    pc.clearRect(0, 0, 168, 168); pc.drawImage(spriteCanvas(j.id), 6, 4, 156, 156);
+    drawJobPortrait($('slotcat'), j.id);
     $('slotname').textContent = step >= total ? `${j.emoji} ${j.name}` : `${j.emoji} ${j.name}？`;
     sfx('guide');
     if (step++ >= total) { jobDrawing = false; sfx('cardSSR'); setTimeout(showJobConfirm, 420); return; }
@@ -2038,12 +2524,7 @@ function showJobConfirm() {
     j.skills.map((sk,i)=>`<div class="skill"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span><b>技能${i+1} ${sk.name}</b>（${sk.kindLabel} · 冷却${sk.cd}回合）· ${sk.desc}</span></div>`).join('') +
     `<p>团团蹲在入口边：「看清啦？三十层在下面等你，别一上来就死给我看。」</p>` +
     `<button type="button" class="confirmbtn" id="jobconfirm">我已知晓，开始冒险</button>`;
-  const pc = $('jobportrait').getContext('2d'); pc.imageSmoothingEnabled=false;
-  for (let i = 0; i < 46; i++) { pc.fillStyle = i % 5 ? 'rgba(255,255,255,.55)' : '#fef3c7';
-    pc.fillRect((i * 53) % 164, (i * 37) % 118, 3, 3); }
-  pc.fillStyle = 'rgba(240,199,94,.20)'; pc.beginPath(); pc.arc(84, 76, 58, 0, 7); pc.fill();
-  pc.fillStyle = 'rgba(0,0,0,.42)'; pc.beginPath(); pc.ellipse(84, 152, 52, 9, 0, 0, 7); pc.fill();
-  pc.drawImage(spriteCanvas(j.id), 8, 4, 152, 152);
+  drawJobPortrait($('jobportrait'), j.id);
   document.querySelectorAll('#overlay-card [data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
   $('jobconfirm').onclick = () => { confirmed = true; overlay.hidden = true; overlayCard.className=''; saveGame();
     guideSay(null, '好，勇者。点地图或按方向键走动，撞上去就能打怪。宝箱记得开，卡记得抽。'); renderHud(); };
@@ -2077,11 +2558,11 @@ addEventListener('keydown', e => {
 });
 $('new').onclick = () => newRun(readSeed());
 $('random').onclick = () => newRun(Math.floor(Math.random() * 1e9));
-$('potion').onclick = () => doAct({ type: 'potion' });
-$('descend').onclick = () => doAct({ type: 'descend' });
+$('potion').onclick = e => doAct({ type: 'potion' }, e.currentTarget);
+$('descend').onclick = e => doAct({ type: 'descend' }, e.currentTarget);
 $('wait').onclick = () => doAct({ type: 'wait' });
-$('dodge').onclick = () => doAct({ type: 'dodge' });
-$('chest').onclick = () => doAct({ type: 'openChest' });
+$('dodge').onclick = e => doAct({ type: 'dodge' }, e.currentTarget);
+$('chest').onclick = e => doAct({ type: 'openChest' }, e.currentTarget);
 $('guidecat').onclick = () => guideSay(1);
 $('attackbtn').onclick = attackNearest;
 $('mute').onclick = e => { setMuted(!isMuted()); e.target.textContent = isMuted() ? '🔇 Muted' : '🔊 Sound'; };

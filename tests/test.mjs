@@ -1,5 +1,5 @@
 // Executable acceptance tests for Deep Vault. Run: node tests/test.mjs
-import { createGame, act, computeFOV, hasLOS, openChest, BOSS_TAUNTS, T, W, H, MAX_FLOOR, CARD_POOL, JOBS, totalStats, NODE_TYPES, MEMORY_THEMES } from '../reference/core.js';
+import { createGame, act, computeFOV, hasLOS, openChest, BOSS_TAUNTS, T, W, H, MAX_FLOOR, CARD_POOL, JOBS, totalStats, NODE_TYPES, MEMORY_THEMES, JOB_ATTACKS, SKILL_FX, ENEMY_HIT, actionState } from '../reference/core.js';
 import { TUANTUAN_LINES } from '../reference/lines.js';
 import { SKILL_ICON_MOTIFS, skillIconMotif, cardArtMotif } from '../reference/sprites.js';
 
@@ -213,6 +213,55 @@ ok('allocate reports visible total before/after', totalStats(gtot).atk === atkBe
    gtot.lastAlloc.totalBefore === atkBefore && gtot.lastAlloc.totalAfter === atkBefore + 1);
 gtot.player.shards = 50; act(gtot, {type:'draw'});
 ok('draw reports resulting total stat', gtot.lastDraw.totalAfter === totalStats(gtot)[gtot.lastCard.stat] && !!gtot.lastDraw.totalLabel);
+
+// 17. Distinct attacks / hit reactions / strict action logic
+ok('7 jobs have distinct basic attacks (name+sound+motif)',
+  Object.keys(JOB_ATTACKS).length === 7 &&
+  new Set(Object.values(JOB_ATTACKS).map(a => a.name)).size === 7 &&
+  new Set(Object.values(JOB_ATTACKS).map(a => a.sfx)).size === 7 &&
+  JOBS.every(j => j.attack && j.attack.motif && j.attack.desc));
+ok('21 skills have distinct effect sounds', Object.keys(SKILL_FX).length === 21 &&
+  new Set(Object.values(SKILL_FX).map(f => f.sfx)).size === 21 &&
+  JOBS.every(j => j.skills.every(sk => sk.fx && sk.fx.color && sk.fx.shape)));
+ok('every enemy kind has its own hit reaction',
+  ['rat','goblin','skeleton','archer','orc','wraith','cerberus','demon','tuantuan']
+    .every(k => ENEMY_HIT[k] && ENEMY_HIT[k].sfx && ENEMY_HIT[k].label) &&
+  new Set(Object.values(ENEMY_HIT).map(h => h.sfx)).size >= 9);
+const ghit = createGame(5);
+const fh = ghit.enemies[0]; fh.x = ghit.player.x + 1; fh.y = ghit.player.y; fh.hp = fh.maxHp = 50; fh.def = 0;
+ghit.grid[fh.y][fh.x] = T.FLOOR; ghit.enemies = [fh];
+act(ghit, {type:'move',dx:1,dy:0});
+ok('basic attack records hit with job move + enemy reaction',
+  ghit.lastHits.length === 1 && ghit.lastHits[0].source === 'basic' &&
+  ghit.lastHits[0].attack.name === ghit.player.job.attack.name &&
+  !!ghit.lastHits[0].hitFx.sfx && ghit.lastHits[0].damage > 0);
+const gst = createGame(20261228); gst.enemies = [];
+gst.player.shards = 6; gst.player.skillPoints = 0; gst.player.potions = 0;
+const st0 = actionState(gst);
+ok('actionState greys draw/allocate/potion/attack/chest with reasons',
+  !st0.draw.enabled && /碎片/.test(st0.draw.reason) &&
+  !st0.allocate.enabled && /技能点/.test(st0.allocate.reason) &&
+  !st0.potion.enabled && !st0.attack.enabled && !st0.chest.enabled && !st0.descend.enabled);
+gst.player.shards = 10; gst.player.skillPoints = 1; gst.player.potions = 1; gst.player.hp = 5;
+const st1 = actionState(gst);
+ok('actionState enables actions once resources exist',
+  st1.draw.enabled && st1.allocate.enabled && st1.potion.enabled);
+gst.player.hp = gst.player.maxHp;
+ok('potion greyed at full HP with reason', !actionState(gst).potion.enabled);
+const gsk = createGame(7); gsk.enemies = [];
+const healIdx = gsk.player.job.skills.findIndex(sk => sk.kind === 'heal');
+if (healIdx >= 0) { gsk.player.hp = gsk.player.maxHp;
+  ok('heal skill refused at full HP, cooldown not eaten',
+    act(gsk, {type:'skill',index:healIdx}) === false && gsk.player.cooldowns[healIdx] === 0 &&
+    !actionState(gsk).skills[healIdx].enabled); }
+const blastIdx = gsk.player.job.skills.findIndex(sk => sk.kind === 'blast');
+if (blastIdx >= 0) ok('blast skill refused with no enemy in range, cooldown kept',
+  act(gsk, {type:'skill',index:blastIdx}) === false && gsk.player.cooldowns[blastIdx] === 0);
+ok('locked allocate/draw change nothing', (() => {
+  const g = createGame(31); g.player.skillPoints = 0; g.player.shards = 3;
+  const snap = JSON.stringify([g.player.bonus, g.player.shards, g.turn]);
+  act(g, {type:'allocate',stat:'atk'}); act(g, {type:'draw'});
+  return JSON.stringify([g.player.bonus, g.player.shards, g.turn]) === snap; })());
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

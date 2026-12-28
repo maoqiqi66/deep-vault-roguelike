@@ -1,5 +1,5 @@
-import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES } from './core.js';
-import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt } from './sprites.js';
+import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState } from './core.js';
+import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif } from './sprites.js';
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
@@ -9,6 +9,7 @@ const $ = id => document.getElementById(id);
 const hud = $('hud'), logEl = $('log'), seedInput = $('seed'), equipEl = $('equip');
 const overlay = $('overlay'), overlayCard = $('overlay-card');
 let state, facing = 1, anim = null, particles = [], floaters = [], ash = [], shake = 0, pathQueue = [], projectiles = [], afterimages = [], confirmed = false, guideTimer = 0;
+let hitFx = [], fxRings = [], playerHitAt = 0, lunge = null;
 
 // Floor themes (presentation only): [wallTop, wallFace, floorA, floorB, dim]
 const THEMES = [
@@ -44,6 +45,14 @@ function guideCheck(before) {
   if (before && state.kills === undefined) return;
 }
 
+// Greyed-out action clicked: shake, denied buzz, Tuantuan explains why.
+// The action itself never runs, so display and core logic stay in agreement.
+function denied(btn, reason) {
+  if (btn) { btn.classList.remove('shake'); void btn.offsetWidth; btn.classList.add('shake'); }
+  sfx('denied');
+  if (reason) guideSay(null, reason);
+  renderHud();
+}
 function snapshot() {
   const m = new Map();
   m.set('player', { x: state.player.x, y: state.player.y });
@@ -65,15 +74,35 @@ function floater(x, y, text, color) {
 
 function feedback(before) {
   const p = state.player, newLogs = state.log.slice(before.logLen).join(' ');
-  if (p.hp < before.hp) { floater(p.x, p.y, `-${before.hp - p.hp}`, '#ff5c4d'); shake = 5; burst(p.x, p.y, '#ff5c4d', 10); sfx('hurt'); }
+  if (p.hp < before.hp) { floater(p.x, p.y, `-${before.hp - p.hp}`, '#ff5c4d'); shake = 5; burst(p.x, p.y, '#ff5c4d', 12); sfx('hurt'); playerHitAt = performance.now(); }
+  // Each hit plays its own move: job/skill sound + projectile motif, then
+  // the struck enemy's own reaction sound, burst colour and cry.
+  const hits = state.lastHits || [];
+  hits.forEach((h, hi) => {
+    const motif = h.source === 'basic' ? h.attack.motif : skillIconMotif(h.skillName);
+    const color = h.source === 'basic' ? h.attack.color : h.fx.color;
+    projectiles.push({ x0: h.fromX, y0: h.fromY, x1: h.x, y1: h.y, t: 0, motif, color });
+    if (h.source === 'basic') lunge = { dx: Math.sign(h.x - h.fromX), dy: Math.sign(h.y - h.fromY), t0: performance.now() };
+    hitFx.push({ x: h.x, y: h.y, name: h.name, t0: performance.now() + 110, crit: h.crit,
+      killed: h.killed, dx: Math.sign(h.x - h.fromX), dy: Math.sign(h.y - h.fromY), color: h.hitFx.color });
+    setTimeout(() => {
+      burst(h.x, h.y, h.hitFx.color, h.crit ? 22 : 12);
+      burst(h.x, h.y, color, h.crit ? 14 : 7);
+      floater(h.x, h.y, `${h.crit ? '暴击 ' : ''}-${h.damage} ${h.hitFx.label}`, h.crit ? '#ff8fab' : '#ffd166');
+      sfx(h.hitFx.sfx); if (h.crit) sfx('crit');
+      if (h.killed) for (let i = 0; i < 42; i++) ash.push({ x: h.x * TS + 6 + Math.random() * (TS - 12),
+        y: h.y * TS + TS - Math.random() * TS * .7, vx: (Math.random() - .5) * .7,
+        vy: -.35 - Math.random() * .8, life: 1, size: 2 + Math.random() * 4,
+        color: [h.hitFx.color, '#9aa6ba', '#6a7288', '#4a4238'][i % 4] });
+    }, 110 + hi * 70);
+  });
   for (const [e, hp] of before.enemies) {
-    if (!state.enemies.includes(e)) { burst(e.x, e.y, '#e06a6a', 14); floater(e.x, e.y, `+${e.xp} XP`, '#f0c75e');
+    if (!state.enemies.includes(e) && !hits.some(h => h.killed && h.x === e.x && h.y === e.y)) {
+      burst(e.x, e.y, '#e06a6a', 14);
       for (let i = 0; i < 42; i++) ash.push({ x: e.x * TS + 6 + Math.random() * (TS - 12), y: e.y * TS + TS - Math.random() * TS * .7,
         vx: (Math.random() - .5) * .7, vy: -.35 - Math.random() * .8, life: 1, size: 2 + Math.random() * 4,
         color: ['#9aa6ba','#6a7288','#4a4238','#c0c8d8'][i % 4] }); }
-    else if (e.hp < hp) { floater(e.x, e.y, `-${hp - e.hp}`, '#ffd166'); burst(e.x, e.y, '#ffd166', 7); sfx('hit');
-      const ATK_EMOJI = {'night-snack':'🍜','slacker':'🐟','all-nighter':'🌙','big-eater':'🍚','off-banner':'🃏','stubborn':'💬','lying-flat':'🛏️'};
-      projectiles.push({x0:state.player.x,y0:state.player.y,x1:e.x,y1:e.y,t:0,emoji:ATK_EMOJI[state.player.job.id]||'⚔️'}); }
+    if (!state.enemies.includes(e)) floater(e.x, e.y, `+${e.xp} XP`, '#f0c75e');
   }
   if (p.kills > before.kills) sfx('kill');
   if (p.gold > before.gold) { floater(p.x, p.y, `+${p.gold - before.gold} gold`, '#ffd166'); sfx('pickup'); }
@@ -90,8 +119,10 @@ function feedback(before) {
   if (state.won) sfx('win'); else if (state.over) sfx('die');
 }
 
-function doAct(a) {
+function doAct(a, btn) {
   if (!confirmed) return;
+  const gate = { potion:'potion', descend:'descend', dodge:'dodge', chest:'chest' }[a.type];
+  if (gate) { const st = actionState(state)[gate]; if (!st.enabled) return denied(btn, st.reason); }
   if (state.over && a.type !== 'restart') return;
   const before = snapshot();
   const consumed = act(state, a);
@@ -137,12 +168,32 @@ function renderRoute() {
     `<span style="color:#8a8068">选路走：👹精英更凶更赚 · 🛒小卖部 · 🛏️休息回血 · 🎁宝藏 · 🧩记忆房拼故事。团团还会伸爪子改墙。</span></div>`;
 }
 function allocButtonsHTML(totals) {
+  const can = actionState(state).allocate;
   return [['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']]
     .map(([k, label]) => {
       const step = k === 'hp' ? 6 : k === 'crit' || k === 'speed' ? 2 : 1;
       const suffix = (k === 'crit' || k === 'speed') ? '%' : '';
-      return `<button type="button" data-alloc="${k}">${label} +1<br><small>总 ${totals[k]}${suffix} → ${totals[k] + step}${suffix}</small></button>`;
+      const locked = can.enabled ? '' : ` class="locked" aria-disabled="true" title="${can.reason}"`;
+      return `<button type="button" data-alloc="${k}"${locked}>${label} +1<br><small>总 ${totals[k]}${suffix} → ${totals[k] + step}${suffix}${can.enabled ? '' : ' · 无技能点'}</small></button>`;
     }).join('');
+}
+function setLocked(el, st, label) {
+  if (!el) return;
+  el.classList.toggle('locked', !st.enabled);
+  el.setAttribute('aria-disabled', String(!st.enabled));
+  el.title = st.enabled ? '' : st.reason;
+  if (label) el.innerHTML = label;
+}
+function updateActionButtons() {
+  const p = state.player, st = actionState(state);
+  const foe = state.enemies.filter(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) === 1)
+    .sort((a, b) => a.hp - b.hp)[0];
+  setLocked($('attackbtn'), st.attack,
+    foe ? `⚔️ ${p.job.attack.name} · 打 ${foe.name}` : `⚔️ 攻击 ATTACK<small> · 旁边没怪</small>`);
+  setLocked($('potion'), st.potion, `🧪 Potion (Q) · ${p.potions}瓶${p.hp >= p.maxHp ? ' · 满血' : ''}`);
+  setLocked($('descend'), st.descend, `⬇ Descend (&gt;)${st.descend.enabled ? '' : ' · 不在楼梯上'}`);
+  setLocked($('dodge'), st.dodge, `💨 闪避 Dodge${state.dodgeCd ? ` · 冷却${state.dodgeCd}` : ''}`);
+  setLocked($('chest'), st.chest, `🎁 开宝箱 (F)${st.chest.enabled ? '' : ' · 附近没有'}`);
 }
 
 function renderHud() {
@@ -158,7 +209,7 @@ function renderHud() {
     `🗡️ <b>${p.weapon.name}</b> · ATK +${p.weapon.atk}<br>` +
     `🛡️ <b>${p.armor.name}</b> · DEF +${p.armor.def}<br>` +
     `<span style="color:#8a8068">Better gear auto-equips on pickup; weaker finds are discarded and noted in the chronicle.</span>`;
-  $('job').innerHTML = `${p.job.emoji} <b>${p.job.name}</b> · ${p.job.en}<br><span style="color:#8a8068">${p.job.desc}</span>`;
+  $('job').innerHTML = `${p.job.emoji} <b>${p.job.name}</b> · ${p.job.en}<br><span style="color:#8a8068">${p.job.desc}</span><br>普攻：<b>${p.job.attack.name}</b> · ${p.job.attack.desc}`;
   const uniq = new Set(p.cards).size;
   $('build').innerHTML =
     `💎 碎片 <b>${p.shards}</b>（抽卡10/次，杀怪掉） · ✨ 技能点 <b>${p.skillPoints}</b><br>` +
@@ -166,24 +217,30 @@ function renderHud() {
     `🌈 保底 <b>${p.pity}/10</b><span class="meter pity"><i style="width:${p.pity*10}%"></i></span> ` +
     (p.pity>=9 ? `<b style="color:#ff8fab">下一抽必出 SR 或以上！</b>` : `还差 <b>${10-p.pity}</b> 抽必出 SR+`) +
     `<br><span style="color:#8a8068">保底保的是稀有度（SR/SSR/UR），不是技能点：没出SR+时每抽保底+1，出SR+立刻清零；技能点照常按卡面给。</span>` +
-    `<button type="button" id="drawbtn">🎰 抽卡 Draw (G) · 10💎</button>` +
+    `<button type="button" id="drawbtn"${actionState(state).draw.enabled ? '' : ' class="locked" aria-disabled="true"'}>🎰 抽卡 Draw (G) · 10💎${actionState(state).draw.enabled ? '' : ` · 还差${10 - p.shards}碎片`}</button>` +
     `<div class="alloc">` + allocButtonsHTML(totalStats(state)) +
     `</div><span style="color:#8a8068">抽到卡得技能点，点上面自由加点，数值立刻涨给你看。</span>`;
   $('drawbtn').onclick = drawCard;
   document.querySelectorAll('#build [data-alloc]').forEach(b => b.onclick = () => {
-    if (!state.player.skillPoints) { guideSay(null, '技能点是0啦。先抽卡（10碎片）或打怪攒碎片，团团陪你攒。'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+    const st = actionState(state).allocate;
+    if (!st.enabled) return denied(b, st.reason);
     doAct({ type: 'allocate', stat: b.dataset.alloc }); sfx('allocate');
     if (state.lastAlloc) floater(state.player.x, state.player.y, `${state.lastAlloc.label} ${state.lastAlloc.totalBefore}→${state.lastAlloc.totalAfter}`, '#7ee08a');
   });
-  $('skills').innerHTML = p.job.skills.map((sk, i) =>
-    `<button type="button" data-skill="${i}" class="skillbtn kind-${sk.kind}" ${p.cooldowns[i] ? 'disabled' : ''} title="${sk.desc}"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1}${p.cooldowns[i] ? ' · 冷却' + p.cooldowns[i] : ' · 就绪'}</small></span></button>`).join('');
+  const skillStates = actionState(state).skills;
+  $('skills').innerHTML = p.job.skills.map((sk, i) => {
+    const st = skillStates[i];
+    const why = st.enabled ? '就绪' : p.cooldowns[i] ? `冷却${p.cooldowns[i]}回合`
+      : sk.kind === 'heal' ? '满血不用' : '附近没怪';
+    return `<button type="button" data-skill="${i}" class="skillbtn kind-${sk.kind}${st.enabled ? '' : ' locked'}" aria-disabled="${!st.enabled}" title="${st.enabled ? sk.desc : st.reason}"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1} · ${why}</small></span></button>`;
+  }).join('');
   document.querySelectorAll('[data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
   document.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => useSkill(+b.dataset.skill));
   const boss = state.enemies.find(e => e.kind === 'boss' && state.visible.has(e.x + ',' + e.y));
   $('bossbar').hidden = !boss;
   if (boss) { $('bossfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
     $('bossbar').firstChild.textContent = '👑 ' + boss.name + ' '; }
-  renderRoute(); drawMinimap(); drawGuideCat();
+  renderRoute(); drawMinimap(); drawGuideCat(); updateActionButtons();
   logEl.innerHTML = state.log.slice(-14).map(m => `<div>${m}</div>`).join('');
   logEl.scrollTop = logEl.scrollHeight;
   if (state.over) {
@@ -307,7 +364,14 @@ function draw(now) {
     const bob = Math.sin(now / 420 + it.x) * 1.6;
     ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath();
     ctx.ellipse(it.x * TS + TS / 2, it.y * TS + TS - 3, TS * .3, 3, 0, 0, 7); ctx.fill();
+    const glowCol = { chest:'#ffb347', potion:'#ff8fab', gold:'#f0c75e', weapon:'#8ecae6', armor:'#c0c8d8' }[it.type] || '#f0c75e';
+    ctx.strokeStyle = glowCol; ctx.globalAlpha = .45 + .3 * Math.sin(now / 320 + it.x * 2 + it.y);
+    ctx.lineWidth = 2; ctx.beginPath();
+    ctx.ellipse(it.x * TS + TS / 2, it.y * TS + TS - 4, TS * .36, 5, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
     drawSprite(ctx, it.type, it.x * TS + 2, it.y * TS + 1 + bob, TS - 4);
+    if (hash(it.x + 7, it.y + 3) % 3 === 0) { ctx.fillStyle = '#fef3c7';
+      const sx = it.x * TS + TS - 9, sy = it.y * TS + 7 + bob;
+      ctx.fillRect(sx - 1, sy - 4, 2, 8); ctx.fillRect(sx - 4, sy - 1, 8, 2); }
   }
 
   // Treasure hint: bouncing "!" over a nearby chest and over the player.
@@ -329,25 +393,65 @@ function draw(now) {
       ctx.beginPath(); ctx.arc(ex + TS / 2, ey + TS / 2, TS * .85, 0, 7); ctx.fill(); }
     ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath();
     ctx.ellipse(ex + TS / 2, ey + TS - 2, TS * .34, 3.5, 0, 0, 7); ctx.fill();
-    drawSprite(ctx, e.bossType || e.kind, ex + (big ? -8 : 1), ey + (big ? -12 : 0), big ? TS + 16 : TS - 2, e.x > p.x);
+    // hit state: knockback, squash and white flash for ~320ms after a strike
+    const hf = hitFx.find(h => h.name === e.name && Math.abs(h.x - e.x) <= 1 && Math.abs(h.y - e.y) <= 1 &&
+      now - h.t0 >= 0 && now - h.t0 < 340);
+    let hx = ex, hy = ey, squash = 1;
+    if (hf) { const k = (now - hf.t0) / 340, kick = Math.sin(k * Math.PI);
+      hx += hf.dx * kick * 9; hy += hf.dy * kick * 9 - kick * 3; squash = 1 - kick * .16; }
+    const size = big ? TS + 16 : TS - 2;
+    ctx.save(); ctx.translate(hx + size / 2, hy + size); ctx.scale(2 - squash > 1.16 ? 1.16 : 1 / squash, squash);
+    ctx.translate(-(hx + size / 2), -(hy + size));
+    drawSprite(ctx, e.bossType || e.kind, hx + (big ? -8 : 1), hy + (big ? -12 : 0), size, e.x > p.x, 1,
+      !!(hf && now - hf.t0 < 130));
+    ctx.restore();
+    if (hf) { ctx.fillStyle = '#fef3c7'; ctx.font = `900 ${TS * .42}px monospace`; ctx.textAlign = 'center';
+      ctx.fillText('✦', hx + TS / 2, hy - 4); }
+    // awake / asleep marker so threat state reads at a glance
+    ctx.font = `900 ${TS * .34}px monospace`; ctx.textAlign = 'center';
+    if (e.awake && Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 3) {
+      ctx.fillStyle = '#ff5c4d'; ctx.fillText('!', ex + TS - 7, ey + 12 + Math.sin(now / 220) * 2); }
+    else if (!e.awake) { ctx.fillStyle = 'rgba(184,166,255,.85)';
+      ctx.fillText('z', ex + TS - 8, ey + 11 + Math.sin(now / 600 + e.x) * 2); }
     if (e.hp < e.maxHp) {
-      ctx.fillStyle = '#120f18'; ctx.fillRect(ex + 2, ey + TS - 4, TS - 4, 4);
-      ctx.fillStyle = '#e06a6a'; ctx.fillRect(ex + 3, ey + TS - 3, (TS - 6) * Math.max(0, e.hp / e.maxHp), 2);
+      const bw = TS - 4, pct = Math.max(0, e.hp / e.maxHp);
+      ctx.fillStyle = '#120f18'; ctx.fillRect(ex + 1, ey + TS - 6, bw + 2, 6);
+      ctx.strokeStyle = hf ? '#ffd166' : '#3a3157'; ctx.lineWidth = 1;
+      ctx.strokeRect(ex + 1.5, ey + TS - 5.5, bw + 1, 5);
+      ctx.fillStyle = pct > .5 ? '#7ee08a' : pct > .25 ? '#f0c75e' : '#ff5c4d';
+      ctx.fillRect(ex + 3, ey + TS - 4, (bw - 2) * pct, 3);
+      ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(ex + 3, ey + TS - 4, (bw - 2) * pct, 1);
     }
   }
-  const [ppx, ppy] = posOf('player', p.x, p.y);
+  let [ppx, ppy] = posOf('player', p.x, p.y);
+  if (lunge && now - lunge.t0 < 240) { const k = Math.sin((now - lunge.t0) / 240 * Math.PI);
+    ppx += lunge.dx * k * 13; ppy += lunge.dy * k * 13; }
   const breathe = Math.sin(now / 520) * 1.1;
+  ctx.strokeStyle = 'rgba(240,199,94,.75)'; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.ellipse(ppx + TS / 2, ppy + TS - 3, TS * .4, 6, 0, 0, 7); ctx.stroke();
+  ctx.fillStyle = '#f0c75e'; ctx.beginPath(); // facing tick
+  ctx.moveTo(ppx + TS / 2 + facing * TS * .46, ppy + TS - 3);
+  ctx.lineTo(ppx + TS / 2 + facing * TS * .34, ppy + TS - 8);
+  ctx.lineTo(ppx + TS / 2 + facing * TS * .34, ppy + TS + 2); ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath();
   ctx.ellipse(ppx + TS / 2, ppy + TS - 2, TS * .34, 3.5, 0, 0, 7); ctx.fill();
   afterimages = afterimages.filter(a=>a.life>0);
   for (const a of afterimages) { a.life-=.04; drawSprite(ctx, p.job.id, a.x*TS+1, a.y*TS-1, TS-2, facing<0, Math.max(0,a.life*.55)); }
-  drawSprite(ctx, p.job.id, ppx + 1, ppy - 1 + breathe * .4, TS - 2, facing < 0);
+  drawSprite(ctx, p.job.id, ppx + 1, ppy - 1 + breathe * .4, TS - 2, facing < 0, 1, now - playerHitAt < 140);
   projectiles = projectiles.filter(pr => pr.t < 1);
-  ctx.font = `${TS * .72}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const pr of projectiles) { pr.t += .09;
     const px = (pr.x0 + (pr.x1 - pr.x0) * pr.t) * TS + TS / 2;
     const py = (pr.y0 + (pr.y1 - pr.y0) * pr.t) * TS + TS / 2 - Math.sin(pr.t * Math.PI) * TS * .45;
-    ctx.save(); ctx.translate(px, py); ctx.rotate(pr.t * 6.28); ctx.fillText(pr.emoji, 0, 0); ctx.restore(); }
+    if (particles.length < 240) particles.push({ x: px, y: py, vx: (Math.random() - .5) * .8,
+      vy: (Math.random() - .5) * .8, life: .7, color: pr.color || '#ffd166', size: 2.6 });
+    ctx.save(); ctx.translate(px, py); ctx.rotate(pr.t * 6.28);
+    ctx.drawImage(motifCanvas(pr.motif || 'star'), -TS * .42, -TS * .42, TS * .84, TS * .84); ctx.restore(); }
+  fxRings = fxRings.filter(r => now - r.t0 < 520);
+  for (const r of fxRings) { const k = (now - r.t0) / 520;
+    ctx.strokeStyle = r.color; ctx.globalAlpha = (1 - k) * .85; ctx.lineWidth = 3 - k * 2;
+    ctx.beginPath(); ctx.ellipse(r.x * TS + TS / 2, r.y * TS + TS / 2, TS * (.3 + k * r.r), TS * (.22 + k * r.r * .72), 0, 0, 7);
+    ctx.stroke(); ctx.globalAlpha = 1; }
+  hitFx = hitFx.filter(h => now - h.t0 < 700);
   // Torch light + vignette over the lit area.
   const grad = ctx.createRadialGradient(ppx + TS / 2, ppy + TS / 2, TS * 1.2, ppx + TS / 2, ppy + TS / 2, TS * 7.2);
   grad.addColorStop(0, 'rgba(255,190,90,.06)'); grad.addColorStop(.55, 'rgba(255,160,60,.02)');
@@ -397,13 +501,11 @@ function drawGuideCat() {
 }
 function drawCard() {
   if (!confirmed) return;
+  const drawSt = actionState(state).draw;
+  if (!drawSt.enabled) return denied($('drawbtn'), drawSt.reason);
   const shardsBefore = state.player.shards;
   doAct({ type: 'draw' });
-  if (state.player.shards === shardsBefore) {
-    guideSay(null, `碎片不够啦，需要10个，你只有${shardsBefore}个。去打怪或开宝箱补，别盯着卡池发呆。`);
-    const db = $('drawbtn'); if (db) { db.classList.remove('shake'); void db.offsetWidth; db.classList.add('shake'); }
-    return;
-  }
+  if (state.player.shards === shardsBefore) return;
   const d = state.lastDraw, c = d.card;
   sfx(d.guaranteed ? 'pity' : 'card' + c.rarity);
   burst(state.player.x, state.player.y, c.rarity === 'UR' ? '#ff3b6b' : '#f0c75e', 34);
@@ -429,7 +531,8 @@ function drawCard() {
   try { drawCardArt($('cardart'), c); } catch (e) { /* card text still shows */ }
   $('cardclose').onclick = () => { modal.hidden = true; };
   const bindCardAlloc = () => document.querySelectorAll('[data-cardalloc]').forEach(b => b.onclick = () => {
-    if (!state.player.skillPoints) { guideSay(null, '技能点用完啦。再抽一张卡，或者打怪攒碎片。');
+    const st = actionState(state).allocate;
+    if (!st.enabled) { sfx('denied'); guideSay(null, '技能点用完啦。再抽一张卡，或者打怪攒碎片。');
       b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
     doAct({ type:'allocate', stat:b.dataset.cardalloc }); sfx('allocate');
     const la = state.lastAlloc;
@@ -447,19 +550,29 @@ function attackNearest() {
   const foe = state.enemies.filter(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) === 1)
     .sort((a, b) => a.hp - b.hp)[0];
   if (foe) { facing = Math.sign(foe.x - p.x) || facing; doAct({ type: 'move', dx: foe.x - p.x, dy: foe.y - p.y }); return; }
-  floater(p.x, p.y, '⚔️', '#ffd166'); sfx('hit');
-  guideSay(null, '旁边没怪，挥空啦。走近了再按攻击，或者直接撞上去也行。');
+  floater(p.x, p.y, '⚔️', '#ffd166');
+  denied($('attackbtn'), actionState(state).attack.reason);
 }
 function useSkill(i) {
   if (!confirmed) return;
+  const st = actionState(state).skills[i];
+  const btn = document.querySelector(`[data-skill="${i}"]`);
+  if (!st.enabled) return denied(btn, st.reason);
   const before = snapshot();
   if (act(state, { type: 'skill', index: i })) {
     anim = { t0: performance.now(), dur: 160, from: before.pos };
-    const sk = state.player.job.skills[i];
-    burst(state.player.x, state.player.y, '#b8a6ff', 22);
-    floater(state.player.x, state.player.y, `${sk.emoji} ${sk.name}`, '#b8a6ff');
-    sfx(sk.kind === 'freedraw' ? 'cardSR' : 'skill-' + sk.kind);
-    if (sk.kind === 'freedraw' && state.lastCard) { /* card logged */ }
+    const sk = state.player.job.skills[i], p = state.player;
+    floater(p.x, p.y, `${sk.emoji} ${sk.name}`, sk.fx.color);
+    sfx(sk.fx.sfx);
+    // map effect per skill shape
+    if (sk.fx.shape === 'heal') { for (let n = 0; n < 5; n++)
+        setTimeout(() => floater(p.x + (Math.random() - .5), p.y, '+', '#7ee08a'), n * 90);
+      fxRings.push({ x: p.x, y: p.y, r: 1.1, color: '#7ee08a', t0: performance.now() }); }
+    else if (sk.fx.shape === 'shield') fxRings.push({ x: p.x, y: p.y, r: .85, color: '#8ecae6', t0: performance.now() });
+    else if (sk.fx.shape === 'rainbow') ['#ff5c4d','#f0c75e','#7ee08a','#67e8f9','#b8a6ff']
+      .forEach((c, n) => setTimeout(() => burst(p.x, p.y, c, 10), n * 80));
+    else if (sk.kind === 'blast') fxRings.push({ x: p.x, y: p.y, r: 2.1, color: sk.fx.color, t0: performance.now() });
+    else burst(p.x, p.y, sk.fx.color, 20);
     feedback(before); if (Math.random() < 0.5) actionSay('skill');
   }
   renderHud();
@@ -547,7 +660,7 @@ function drawJobAnimation() {
   let step = 0; const total = 16;
   const tick = () => {
     const j = step >= total ? state.player.job : JOBS[Math.floor(Math.random() * JOBS.length)];
-    pc.clearRect(0, 0, 168, 168); pc.drawImage(spriteCanvas(j.id), 6, 4, 156, 156);
+    drawJobPortrait($('slotcat'), j.id);
     $('slotname').textContent = step >= total ? `${j.emoji} ${j.name}` : `${j.emoji} ${j.name}？`;
     sfx('guide');
     if (step++ >= total) { jobDrawing = false; sfx('cardSSR'); setTimeout(showJobConfirm, 420); return; }
@@ -569,12 +682,7 @@ function showJobConfirm() {
     j.skills.map((sk,i)=>`<div class="skill"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span><b>技能${i+1} ${sk.name}</b>（${sk.kindLabel} · 冷却${sk.cd}回合）· ${sk.desc}</span></div>`).join('') +
     `<p>团团蹲在入口边：「看清啦？三十层在下面等你，别一上来就死给我看。」</p>` +
     `<button type="button" class="confirmbtn" id="jobconfirm">我已知晓，开始冒险</button>`;
-  const pc = $('jobportrait').getContext('2d'); pc.imageSmoothingEnabled=false;
-  for (let i = 0; i < 46; i++) { pc.fillStyle = i % 5 ? 'rgba(255,255,255,.55)' : '#fef3c7';
-    pc.fillRect((i * 53) % 164, (i * 37) % 118, 3, 3); }
-  pc.fillStyle = 'rgba(240,199,94,.20)'; pc.beginPath(); pc.arc(84, 76, 58, 0, 7); pc.fill();
-  pc.fillStyle = 'rgba(0,0,0,.42)'; pc.beginPath(); pc.ellipse(84, 152, 52, 9, 0, 0, 7); pc.fill();
-  pc.drawImage(spriteCanvas(j.id), 8, 4, 152, 152);
+  drawJobPortrait($('jobportrait'), j.id);
   document.querySelectorAll('#overlay-card [data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
   $('jobconfirm').onclick = () => { confirmed = true; overlay.hidden = true; overlayCard.className=''; saveGame();
     guideSay(null, '好，勇者。点地图或按方向键走动，撞上去就能打怪。宝箱记得开，卡记得抽。'); renderHud(); };
@@ -608,11 +716,11 @@ addEventListener('keydown', e => {
 });
 $('new').onclick = () => newRun(readSeed());
 $('random').onclick = () => newRun(Math.floor(Math.random() * 1e9));
-$('potion').onclick = () => doAct({ type: 'potion' });
-$('descend').onclick = () => doAct({ type: 'descend' });
+$('potion').onclick = e => doAct({ type: 'potion' }, e.currentTarget);
+$('descend').onclick = e => doAct({ type: 'descend' }, e.currentTarget);
 $('wait').onclick = () => doAct({ type: 'wait' });
-$('dodge').onclick = () => doAct({ type: 'dodge' });
-$('chest').onclick = () => doAct({ type: 'openChest' });
+$('dodge').onclick = e => doAct({ type: 'dodge' }, e.currentTarget);
+$('chest').onclick = e => doAct({ type: 'openChest' }, e.currentTarget);
 $('guidecat').onclick = () => guideSay(1);
 $('attackbtn').onclick = attackNearest;
 $('mute').onclick = e => { setMuted(!isMuted()); e.target.textContent = isMuted() ? '🔇 Muted' : '🔊 Sound'; };
