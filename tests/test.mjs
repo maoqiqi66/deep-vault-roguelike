@@ -1,5 +1,5 @@
 // Executable acceptance tests for Deep Vault. Run: node tests/test.mjs
-import { createGame, act, computeFOV, hasLOS, openChest, BOSS_TAUNTS, T, W, H, MAX_FLOOR, CARD_POOL, JOBS, totalStats, NODE_TYPES, MEMORY_THEMES, JOB_ATTACKS, SKILL_FX, ENEMY_HIT, actionState } from '../reference/core.js';
+import { createGame, act, computeFOV, hasLOS, openChest, BOSS_TAUNTS, T, W, H, MAX_FLOOR, CARD_POOL, JOBS, totalStats, NODE_TYPES, MEMORY_THEMES, JOB_ATTACKS, SKILL_FX, ENEMY_HIT, actionState, enterFloor, playerDamageTaken, killShards, snipeTarget } from '../reference/core.js';
 import { TUANTUAN_LINES } from '../reference/lines.js';
 import { SKILL_ICON_MOTIFS, skillIconMotif, cardArtMotif } from '../reference/sprites.js';
 
@@ -148,7 +148,7 @@ ok('allocate skill point to ATK', act(gd, {type:'allocate',stat:'atk'}) === true
 const luck0 = gd.player.luck;
 ok('allocate skill point to LUCK', act(gd, {type:'allocate',stat:'luck'}) === true && gd.player.luck === luck0 + 1);
 function rareRate(luck) { const g = createGame(1234); g.player.luck = luck; let rare = 0;
-  for (let i = 0; i < 300; i++) { g.player.shards = 99; act(g, {type:'draw'});
+  for (let i = 0; i < 300; i++) { g.player.shards = 99; g.drawsThisFloor = 0; act(g, {type:'draw'});
     if (['SR','SSR','UR'].includes(g.lastCard.rarity)) rare++; } return rare; }
 ok('higher luck draws rarer cards', rareRate(12) > rareRate(-4));
 const gs = createGame(7); gs.enemies.forEach(e => { e.x = gs.player.x + 1; e.y = gs.player.y; });
@@ -272,6 +272,87 @@ ok('each embedded texture under 48KB base64 (256px, fast decode)',
   embedded.every(m => m[1].length < 48000));
 ok('slot waits for texture decode (jobSpritesReady gate)',
   readFileSync(new URL('../reference/main.js', import.meta.url), 'utf8').includes('await Promise.race([jobSpritesReady'));
+
+// 18. DSH balance pass: no farming, % defence, snipe LOS, true numbers
+function gameWithJob(jobId) { for (let sd = 1; sd < 500; sd++) { const g = createGame(sd * 37); if (g.player.job.id === jobId) return g; } throw new Error(jobId); }
+const gfree = gameWithJob('off-banner'); gfree.enemies = [];
+const shardsBeforeFree = gfree.player.shards, cardsBeforeFree = gfree.player.cards.length;
+ok('free draw once per floor, mints no shards',
+  act(gfree, {type:'skill',index:0}) === true && gfree.player.cards.length === cardsBeforeFree + 1 &&
+  gfree.player.shards === shardsBeforeFree &&
+  (gfree.player.cooldowns[0] = 0, act(gfree, {type:'skill',index:0}) === false) &&
+  !actionState(gfree).skills[0].enabled);
+enterFloor(gfree, 2); gfree.enemies = []; gfree.player.cooldowns[0] = 0;
+ok('free draw resets next floor', act(gfree, {type:'skill',index:0}) === true);
+const gluck = gameWithJob('off-banner'); gluck.enemies = [];
+const permLuck = gluck.player.luck;
+act(gluck, {type:'skill',index:2});
+ok('luck skill is temporary +4, permanent luck unchanged',
+  gluck.player.luck === permLuck && totalStats(gluck).luck === permLuck + 4 &&
+  (gluck.player.cooldowns[2] = 0, act(gluck, {type:'skill',index:2}) === false));
+for (let i = 0; i < 5; i++) act(gluck, {type:'wait'});
+ok('temporary luck expires after 6 turns', totalStats(gluck).luck === permLuck);
+const gdef = createGame(5); gdef.player.hp = 1000;
+const dealtCap = playerDamageTaken(gdef, 10, 1000);
+ok('defence mitigation capped at 60%', dealtCap >= 4 && dealtCap <= 5);
+const dealtBoss = playerDamageTaken(gdef, 13, 26);
+ok('stacked defence no longer reduces boss hit to 1', dealtBoss >= 6 && dealtBoss <= 8);
+ok('kill shard income reduced', killShards({floor:1}) === 1 && killShards({floor:10}) === 2 && killShards({floor:30}) === 4);
+const boss5 = bossAt(5);
+ok('floor-5 boss scaled up (178 HP / 13 ATK)', boss5.maxHp === 178 && boss5.atk === 13);
+const gsnipe = gameWithJob('night-snack');
+const snipeIdx = gsnipe.player.job.skills.findIndex(sk => sk.kind === 'snipe');
+const victim = gsnipe.enemies[0];
+victim.x = gsnipe.player.x + 2; victim.y = gsnipe.player.y; victim.hp = victim.maxHp = 999; victim.awake = false;
+gsnipe.grid[victim.y][victim.x] = T.FLOOR; gsnipe.grid[gsnipe.player.y][gsnipe.player.x + 1] = T.WALL;
+gsnipe.enemies = [victim]; computeFOV(gsnipe);
+ok('snipe refused through wall, cooldown kept',
+  snipeTarget(gsnipe) === null && act(gsnipe, {type:'skill',index:snipeIdx}) === false &&
+  gsnipe.player.cooldowns[snipeIdx] === 0 && victim.hp === 999);
+gsnipe.grid[gsnipe.player.y][gsnipe.player.x + 1] = T.FLOOR; computeFOV(gsnipe);
+ok('snipe hits visible target and wakes it',
+  act(gsnipe, {type:'skill',index:snipeIdx}) === true && victim.hp < 999 && victim.awake === true);
+const ginv = createGame(5);
+const einv = ginv.enemies[0]; einv.x = ginv.player.x + 1; einv.y = ginv.player.y; einv.atk = 5; einv.awake = true;
+ginv.grid[einv.y][einv.x] = T.FLOOR; ginv.enemies = [einv]; ginv.invuln = 2;
+const hpInv = ginv.player.hp;
+act(ginv, {type:'wait'}); act(ginv, {type:'wait'});
+const hpAfterTwo = ginv.player.hp;
+act(ginv, {type:'wait'});
+ok('dodge invulnerability covers 2 enemy turns', hpAfterTwo === hpInv && ginv.player.hp < hpInv);
+const gtrap = createGame(17); gtrap.enemies = [];
+gtrap.grid[gtrap.player.y][gtrap.player.x + 1] = T.FLOOR; gtrap.grid[gtrap.player.y][gtrap.player.x + 2] = T.TRAP;
+gtrap.lastDir = [1, 0]; const hpTrap = gtrap.player.hp;
+act(gtrap, {type:'dodge'});
+ok('dodge roll triggers trap it lands on', gtrap.player.hp < hpTrap);
+let roomsOk = true;
+for (let sd = 1; sd <= 200 && roomsOk; sd++) { const g = createGame(sd * 131);
+  for (const f of [1, 10, 30]) { enterFloor(g, f); if (g.rooms.length !== 18) roomsOk = false; } }
+ok('every sampled floor has exactly 18 route rooms (200 seeds x 3 floors)', roomsOk);
+ok('card effect text shows true total change',
+  CARD_POOL.filter(c => c.stat === 'hp').every(c => c.effectText.includes('+' + c.amount * 6)) &&
+  CARD_POOL.filter(c => c.stat === 'crit' || c.stat === 'speed').every(c => c.effectText.includes('+' + c.amount * 2 + '%')));
+const gmem = createGame(20261228); gmem.enemies = [];
+const memRoom2 = gmem.rooms.find(r => r.node === 'memory');
+gmem.memory = MEMORY_THEMES.filter(t => t.id !== memRoom2.theme.id).map(t => t.id);
+gmem.player.x = memRoom2.cx; gmem.player.y = memRoom2.cy; gmem.player.hp = 5;
+const spMem = gmem.player.skillPoints, shardsMem = gmem.player.shards;
+act(gmem, {type:'wait'});
+ok('8/8 memory awakens: +3 skill points, full heal, +4 shards',
+  gmem.memory.length === 8 && gmem.memoryAwakened === true &&
+  gmem.player.skillPoints === spMem + 3 && gmem.player.hp === gmem.player.maxHp &&
+  gmem.player.shards === shardsMem + 4);
+const mainSrc = readFileSync(new URL('../reference/main.js', import.meta.url), 'utf8');
+ok('death deletes save and fires cat7 lines; cat9 reachable; route is preview',
+  mainSrc.includes("store.del('deepvault-save')") && mainSrc.includes('guideSay(7)') &&
+  mainSrc.includes('guideSay(9)') && mainSrc.includes('路线预览') && !mainSrc.includes('选路走'));
+const gcap = createGame(99); gcap.player.shards = 99;
+act(gcap, {type:'draw'}); act(gcap, {type:'draw'}); act(gcap, {type:'draw'});
+ok('draw cap: max 3 cards per floor, 4th refused and greyed',
+  gcap.player.cards.length === 3 && act(gcap, {type:'draw'}) === false &&
+  !actionState(gcap).draw.enabled && /抽满/.test(actionState(gcap).draw.reason));
+ok('job confirm uses true totalStats', mainSrc.includes('const tot = totalStats(state)') &&
+  !mainSrc.includes('5+p.bonus.atk'));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

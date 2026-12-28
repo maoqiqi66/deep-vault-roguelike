@@ -39,3 +39,16 @@ card-reveal modal, settlement overlay. 51 tests pass.
   sprites, Cerberus/Demon Butler/Tuantuan bosses, story foreshadowing in
   monster/boss lines, Tuantuan guide with 100 non-repeating fourth-wall
   lines across 10 player-behaviour categories. 51 tests pass.
+
+- v5 balance pass (DSH playtest review/dsh-playtest-2125.md, 75/100):
+  free-draw and luck skills once per floor (luck now temporary +4/6 turns,
+  free draw mints no shards), max 3 card draws per floor, player defence
+  is percentage mitigation capped at 60%, kill/memory/treasure shard
+  income cut (1+floor/10, +4 new memory only, 8), enemy HP/ATK and boss
+  HP scale faster (boss 80+12F+1.5F^2 HP, 8+0.9F ATK), snipe limited to
+  visible targets within 8 cells with line of sight and wakes the target,
+  dodge invulnerability covers 2 enemy turns and rolls trigger traps,
+  job-confirm/card numbers show true totals, death deletes the checkpoint,
+  cat7/cat9 guide lines wired, 8/8 memory awakening, waking-up ending,
+  route panel renamed to preview, generator guarantees 18 rooms.
+  94 tests pass; balance bot in tests/balance.mjs.

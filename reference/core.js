@@ -63,8 +63,10 @@ export const CARD_POOL = CARD_DEFS.map(([name,en,emoji,rarity],i)=>{
   const stat=CARD_STATS[i%CARD_STATS.length];
   const amount=rarity==='UR'?3:rarity==='SSR'?2:1;
   const flavor=['这张卡在你手里发烫，像有人在梦外轻轻敲了敲。','卡面边缘有细小的铃铛纹，团团假装没看见。','你听见很远的心跳声，和卡面一起亮了一下。','梗是假的，数值是真的，先活下去再说。'][i%4];
+  const shown = stat==='hp' ? amount*6 : (stat==='crit'||stat==='speed') ? amount*2 : amount;
+  const unit = (stat==='crit'||stat==='speed') ? '%' : '';
   return {id:i,name,en,emoji,rarity,points:RARITY[rarity].points,stat,amount,statLabel:CARD_STAT_LABEL[stat],flavor,
-    effectText:`${CARD_STAT_LABEL[stat]} +${amount}（立刻生效）`};
+    effectText:`${CARD_STAT_LABEL[stat]} +${shown}${unit}（+${amount}加点，立刻生效）`};
 });
 
 // 7 starting jobs, drawn at random from the run seed.
@@ -98,9 +100,9 @@ const JOB_SKILLS = {
   {name:'碗口砸人',emoji:'🥣',cd:6,kind:'snipe',power:16,desc:'大碗扣头上，最近敌人16点伤害'},
   {name:'饭扫光',emoji:'🍽️',cd:11,kind:'blast',power:10,desc:'连盘子都舔干净，周围10点伤害'}],
  'off-banner':[
-  {name:'再抽一发',emoji:'🎰',cd:14,kind:'freedraw',power:0,desc:'白嫖一次抽卡，歪了别怪我'},
+  {name:'再抽一发',emoji:'🎰',cd:14,kind:'freedraw',power:0,desc:'每层限1次免费抽卡，不花碎片也不产碎片，歪了别怪我'},
   {name:'歪打正着',emoji:'🎯',cd:6,kind:'snipe',power:15,desc:'瞄的东边打的西边，15点伤害'},
-  {name:'保底来了',emoji:'🌈',cd:16,kind:'luck',power:2,desc:'幸运+2，欧气攒起来了'}],
+  {name:'保底来了',emoji:'🌈',cd:16,kind:'luck',power:4,turns:6,desc:'每层限1次，6回合内幸运+4（临时），欧气攒起来了'}],
  'stubborn':[
   {name:'我没事',emoji:'🛡️',cd:9,kind:'buff',stat:'def',power:4,turns:6,desc:'嘴上说没事，防御+4持续6回合'},
   {name:'嘴炮',emoji:'🗣️',cd:6,kind:'blast',power:7,desc:'说得敌人怀疑人生，周围7点伤害'},
@@ -181,19 +183,23 @@ export function totalStats(state) {
   return {
     atk: 2 + p.weapon.atk + p.bonus.atk + p.temp.atk + Math.floor(p.level / 2),
     def: p.armor.def + p.bonus.def + p.temp.def,
-    hp: p.maxHp, crit: 5 + p.bonus.crit * 2,
+    hp: p.maxHp, crit: Math.min(75, 5 + p.bonus.crit * 2),
     speed: Math.min(50, (p.bonus.speed + p.temp.speed) * 2),
-    luck: p.luck,
+    luck: p.luck + (p.tempLuck ? p.tempLuck.amount : 0),
   };
 }
 const STAT_TOTAL_LABEL = {atk:'总攻击',def:'总防御',hp:'生命上限',crit:'暴击率%',speed:'闪避率%',luck:'幸运'};
 
 function genFloor(rng, floor) {
+  // Retry whole layouts (rooms shrink on later attempts) until all 18
+  // route rooms fit; the old single pass left 0.11% of floors at 16-17.
+  for (let attempt = 0; attempt < 40; attempt++) {
   const grid = Array.from({ length: H }, () => Array(W).fill(T.WALL));
   const rooms = [];
   let tries = 0;
-  while (rooms.length < 18 && tries++ < 600) {
-    const w = 6 + Math.floor(rng() * 8), h = 5 + Math.floor(rng() * 6);
+  const shrink = Math.min(3, Math.floor(attempt / 6));
+  while (rooms.length < 18 && tries++ < 900) {
+    const w = 6 - Math.min(2, shrink) + Math.floor(rng() * (8 - shrink)), h = 5 - Math.min(1, shrink) + Math.floor(rng() * (6 - Math.min(2, shrink)));
     const x = 1 + Math.floor(rng() * (W - w - 2)), y = 1 + Math.floor(rng() * (H - h - 2));
     if (rooms.some(r => x < r.x + r.w + 1 && x + w + 1 > r.x && y < r.y + r.h + 1 && y + h + 1 > r.y)) continue;
     rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1) });
@@ -229,7 +235,9 @@ function genFloor(rng, floor) {
     const x = 1 + Math.floor(rng() * (W - 2)), y = 1 + Math.floor(rng() * (H - 2));
     if (grid[y][x] === T.FLOOR && Math.abs(x - start.cx) + Math.abs(y - start.cy) > 6) { grid[y][x] = T.TRAP; traps++; }
   }
-  return { grid, rooms: order, start: { x: start.cx, y: start.cy }, stairs: { x: far.cx, y: far.cy } };
+  if (rooms.length >= 18 || attempt === 39)
+    return { grid, rooms: order, start: { x: start.cx, y: start.cy }, stairs: { x: far.cx, y: far.cy } };
+  }
 }
 
 function freeCells(state) {
@@ -249,9 +257,9 @@ function populate(state) {
   const n = Math.min(10 + floor * 2, 30);
   for (let i = 0; i < n && cells.length; i++) {
     const base = pool[Math.floor(rng() * pool.length)], c = pick();
-    const scale = 1 + (floor - 1) * 0.14;
+    const scale = 1 + (floor - 1) * 0.18 + (floor - 1) * (floor - 1) * 0.008;
     state.enemies.push({ ...base, x: c.x, y: c.y, maxHp: Math.round(base.hp * scale),
-      hp: Math.round(base.hp * scale), atk: base.atk + Math.floor((floor - 1) / 3), awake: false });
+      hp: Math.round(base.hp * scale), atk: base.atk + Math.floor((floor - 1) / 2) + Math.floor(floor / 8), awake: false });
   }
   if (floor % 5 === 0 && cells.length) {
     const c = pick();
@@ -260,7 +268,7 @@ function populate(state) {
       : floor===30 ? {bossType:'tuantuan',name:'团团 · 造梦者（最终Boss）'}
       : {bossType:'warden',name:'Vault Warden'};
     state.enemies.push({ kind: 'boss', ...bossDef, glyph: 'B', x: c.x, y: c.y,
-      maxHp: 60 + floor * 9, hp: 60 + floor * 9, atk: 7 + Math.floor(floor * 0.7), def: 3, xp: 120, ranged: floor===20?5:0, awake: false });
+      maxHp: Math.round(80 + floor * 12 + floor * floor * 1.5), hp: Math.round(80 + floor * 12 + floor * floor * 1.5), atk: Math.round(8 + floor * 0.9), def: 3, xp: 120, ranged: floor===20?5:0, awake: false });
   }
   const loot = [];
   for (let i = 0; i < 3 && cells.length; i++) loot.push({ ...pick(), type: 'potion', name: 'Healing Potion' });
@@ -280,8 +288,8 @@ export function createGame(seed = 12345) {
     player: { x: 0, y: 0, hp: 30, maxHp: 30, level: 1, xp: 0, gold: 0, potions: 2,
               weapon: WEAPONS[0], armor: ARMORS[0], kills: 0,
               shards: 12, skillPoints: 0, luck: 0, pity: 0, cards: [], job: null,
-              bonus: { atk: 0, def: 0, hp: 0, crit: 0, speed: 0 }, cooldowns: [0,0,0], temp: { atk:0, def:0, speed:0, turns:0 } },
-    enemies: [], items: [], grid: null, rooms: [], currentRoom: -1, visitedRooms: [], memory: [], lastNodeEvent: null, tuantuanWallTurn: 0, explored: new Set(), visible: new Set(), deaths:0, wallHits:0, idleTurns:0, lastDir:[1,0], dodgeCd:0, invuln:0, guideUsed:new Set(), guideLine:'', bossTauntIdx:0, lastHits:[], lastSkillFx:null,
+              bonus: { atk: 0, def: 0, hp: 0, crit: 0, speed: 0 }, cooldowns: [0,0,0], temp: { atk:0, def:0, speed:0, turns:0 }, tempLuck: { amount:0, turns:0 } },
+    enemies: [], items: [], grid: null, rooms: [], currentRoom: -1, visitedRooms: [], memory: [], lastNodeEvent: null, tuantuanWallTurn: 0, explored: new Set(), visible: new Set(), deaths:0, wallHits:0, idleTurns:0, lastDir:[1,0], dodgeCd:0, invuln:0, guideUsed:new Set(), guideLine:'', bossTauntIdx:0, lastHits:[], lastSkillFx:null, skillFloorUses:{}, memoryAwakened:false, drawsThisFloor:0,
   };
   const job = JOBS[Math.floor(rng() * JOBS.length)];
   state.player.job = job; state.player.luck = job.luck;
@@ -299,7 +307,7 @@ export function enterFloor(state, floor) {
   state.floor = floor;
   const { grid, rooms, start } = genFloor(state.rng, floor);
   state.grid = grid; state.rooms = rooms; state.enemies = []; state.items = [];
-  state.visitedRooms = [0]; state.currentRoom = 0; state.lastNodeEvent = null;
+  state.visitedRooms = [0]; state.currentRoom = 0; state.lastNodeEvent = null; state.skillFloorUses = {}; state.drawsThisFloor = 0;
   state.player.x = start.x; state.player.y = start.y;
   state.explored = new Set();
   populate(state);
@@ -341,6 +349,15 @@ function damage(state, target, raw, def) {
   target.hp -= dealt;
   return dealt;
 }
+// Player defence is percentage mitigation capped at 60%: flat subtraction
+// let stacked DEF reduce every boss hit to 1 and collapsed the difficulty.
+export function playerDamageTaken(state, raw, def) {
+  const reduction = Math.min(0.6, Math.max(0, def) / (Math.max(0, def) + 30));
+  const dealt = Math.max(1, Math.round((raw + Math.floor(state.rng() * 3)) * (1 - reduction)));
+  state.player.hp -= dealt;
+  return dealt;
+}
+export const killShards = state => 1 + Math.floor(state.floor / 10);
 
 function gainXp(state, xp) {
   const p = state.player; p.xp += xp;
@@ -352,7 +369,7 @@ function gainXp(state, xp) {
 
 function playerAttack(state, e) {
   const p = state.player;
-  const crit = state.rng() * 100 < 5 + p.bonus.crit * 2;
+  const crit = state.rng() * 100 < Math.min(75, 5 + p.bonus.crit * 2);
   let dealt = damage(state, e, 2 + p.weapon.atk + p.bonus.atk + p.temp.atk + Math.floor(p.level / 2), e.def);
   if (crit) { dealt *= 2; e.hp -= dealt / 2; }
   log(state, crit ? `CRIT! You hit the ${e.name} for ${dealt}.` : `You hit the ${e.name} for ${dealt}.`);
@@ -360,10 +377,10 @@ function playerAttack(state, e) {
     crit, killed:e.hp<=0, source:'basic', jobId:p.job.id, attack:p.job.attack, hitFx:enemyHitFx(e),
     fromX:p.x, fromY:p.y });
   if (e.hp <= 0) {
-    state.enemies = state.enemies.filter(x => x !== e); p.kills++; p.shards += e.kind === 'boss' ? 20 : 2 + Math.floor(state.floor / 5);
+    state.enemies = state.enemies.filter(x => x !== e); p.kills++; p.shards += e.kind === 'boss' ? 20 : killShards(state);
     log(state, `The ${e.name} dies. +${e.xp} XP.`);
     gainXp(state, e.xp);
-    if (e.kind === 'boss' && state.floor >= MAX_FLOOR) { state.won = true; state.over = true; log(state, 'The final Warden falls. You claim the Deep Vault treasure — YOU WIN!'); }
+    if (e.kind === 'boss' && state.floor >= MAX_FLOOR) { state.won = true; state.over = true; log(state, '团团摘下歪掉的皇冠，扑进你怀里：「醒啦醒啦！」你睁开眼，病房的灯很亮，枕边有只猫。YOU WIN — 你醒过来了。'); }
     else if (state.rng() < 0.25) state.items.push({ x: e.x, y: e.y, type: 'potion', name: 'Healing Potion' });
   }
 }
@@ -411,11 +428,11 @@ function enemyTurn(state) {
     const dodged = state.invuln>0 || state.rng() * 100 < Math.min(50, (p.bonus.speed + p.temp.speed) * 2);
     if (manhattan === 1) {
       if (dodged) log(state, `You dodge the ${e.name}!`);
-      else { const dealt = damage(state, p, e.atk, p.armor.def + p.bonus.def + p.temp.def);
+      else { const dealt = playerDamageTaken(state, e.atk, p.armor.def + p.bonus.def + p.temp.def);
         log(state, `The ${e.name} hits you for ${dealt}.`); }
     } else if (e.ranged && manhattan <= e.ranged && hasLOS(state,e.x,e.y,p.x,p.y)) {
       if (dodged) log(state, `You dodge the ${e.name}'s arrow!`);
-      else { const dealt = damage(state, p, e.atk - 1, p.armor.def + p.bonus.def + p.temp.def);
+      else { const dealt = playerDamageTaken(state, e.atk - 1, p.armor.def + p.bonus.def + p.temp.def);
         log(state, `The ${e.name} shoots you for ${dealt}.`); }
     } else {
       // Step to the neighbouring cell with the smallest BFS distance.
@@ -437,7 +454,7 @@ export function openChest(state, chest) {
   const roll = state.rng();
   let reward;
   if (chest.tier==='gold' || roll<0.3) { p.skillPoints+=2; reward='技能点 +2'; }
-  else if (roll<0.6) { p.shards+=10; reward='抽卡碎片 +10（够抽一次）'; }
+  else if (roll<0.6) { p.shards+=8; reward='抽卡碎片 +8'; }
   else if (roll<0.8) { p.luck+=1; reward='幸运 +1'; }
   else { p.potions+=1; reward='药水 +1'; }
   state.lastChest = { tier: chest.tier, reward };
@@ -472,9 +489,14 @@ function nodeEvent(state, room) {
   const node = NODE_TYPES[room.node], theme = room.theme;
   let text = '';
   if (room.node === 'memory') {
-    if (!state.memory.includes(theme.id)) state.memory.push(theme.id);
+    const isNewMemory = !state.memory.includes(theme.id);
+    if (isNewMemory) { state.memory.push(theme.id); p.shards += 4; }
     const heal = Math.min(6, p.maxHp - p.hp); p.hp += heal;
-    text = `🧩 记忆碎片 ${state.memory.length}/${MEMORY_THEMES.length}：「${theme.fragment}」${heal ? ` 回血 +${heal}` : ''}`;
+    text = `🧩 记忆碎片 ${state.memory.length}/${MEMORY_THEMES.length}：「${theme.fragment}」${isNewMemory ? ' 碎片 +4' : ''}${heal ? ` 回血 +${heal}` : ''}`;
+    if (isNewMemory && state.memory.length >= MEMORY_THEMES.length && !state.memoryAwakened) {
+      state.memoryAwakened = true; p.skillPoints += 3; p.hp = p.maxHp;
+      text += ' ✨ 八段记忆拼齐了：你想起自己躺在病床上，团团趴在枕边。觉醒：技能点 +3，生命回满。打赢第30层的团团，就能醒来。';
+    }
   } else if (room.node === 'rest') {
     const heal = Math.min(12, p.maxHp - p.hp); p.hp += heal;
     text = `🛏️ ${theme.name}休息房：躺了一会儿，回血 +${heal}。团团在门口放哨。`;
@@ -482,11 +504,11 @@ function nodeEvent(state, room) {
     if (p.gold >= 30) { p.gold -= 30; p.potions++; p.shards += 5; text = '🛒 小卖部：花30金币买了药水+1、抽卡碎片+5。老板是只戴围裙的史莱姆。'; }
     else text = `🛒 小卖部：药水30金币，你只有${p.gold}。老板说先欠着，团团替你记下了。`;
   } else if (room.node === 'treasure') {
-    p.shards += 10; text = `🎁 ${theme.name}宝藏房：抽卡碎片 +10，够抽一次了。`;
+    p.shards += 8; text = `🎁 ${theme.name}宝藏房：抽卡碎片 +8。`;
   } else if (room.node === 'elite') {
     let buffed = 0;
     for (const e of state.enemies) if (roomAt(state, e.x, e.y) === room) { e.hp = e.maxHp = Math.round(e.maxHp * 1.5); e.atk += 2; buffed++; }
-    p.shards += 6; text = `👹 精英房：这里的怪更凶（${buffed}只强化），先给碎片+6壮胆。打赢更赚。`;
+    p.shards += 4; text = `👹 精英房：这里的怪更凶（${buffed}只强化），先给碎片+4壮胆。打赢更赚。`;
   } else if (room.node === 'event') {
     const roll = state.rng();
     if (roll < 0.4) { p.luck++; text = '❓ 事件：捡到一枚四叶草，幸运+1。团团假装不是她放的。'; }
@@ -565,16 +587,69 @@ function afterPlayerAction(state) {
   const p = state.player;
   p.cooldowns = p.cooldowns.map(c => Math.max(0, c - 1));
   state.dodgeCd = Math.max(0, state.dodgeCd - 1);
-  if (state.invuln > 0) state.invuln--;
   const fb = state.enemies.find(e=>e.bossType==='tuantuan' && e.awake);
   if (fb && state.turn % 4 === 0) log(state, bossTaunt(state, fb));
-  if (p.temp.turns > 0 && --p.temp.turns === 0) { p.temp.atk = p.temp.def = p.temp.speed = 0; }
   if (p.job && p.job.regen && state.turn % 20 === 0 && p.hp > 0 && p.hp < p.maxHp) { p.hp++; log(state, '躺平回血 +1 HP.'); }
   computeFOV(state);
   enemyTurn(state);
+  // Timers tick after the enemy phase, so "2回合无敌" really covers
+  // two enemy turns and buffs last their stated duration.
+  if (state.invuln > 0) state.invuln--;
+  if (p.temp.turns > 0 && --p.temp.turns === 0) { p.temp.atk = p.temp.def = p.temp.speed = 0; }
+  if (p.tempLuck && p.tempLuck.turns > 0 && --p.tempLuck.turns === 0) p.tempLuck.amount = 0;
   if (!state.over) { checkRoomEntry(state); tuantuanReshape(state); }
   computeFOV(state);
 }
+
+// One card draw, shared by the paid draw action and the once-per-floor
+// free-draw skill (which must not mint shards to pay for itself).
+export const MAX_DRAWS_PER_FLOOR = 3;
+function performDraw(state, free = false) {
+  const p = state.player;
+  state.drawsThisFloor = (state.drawsThisFloor || 0) + 1;
+  const pityBefore = p.pity;
+  const guaranteed = pityBefore >= 9; // 第10抽保底：必出 SR 或以上
+  const effLuck = Math.min(12, totalStats(state).luck);
+  const luckBoost = 1 + Math.max(-5, effLuck) * 0.16 + (p.job && p.job.pity ? p.pity * 0.25 : 0);
+  let weights = Object.entries(RARITY).map(([r, v]) =>
+    [r, v.weight * (r === 'SSR' || r === 'UR' ? Math.max(0.2, luckBoost) : r === 'SR' ? Math.max(0.4, 1 + (luckBoost - 1) / 2) : 1)]);
+  if (guaranteed) weights = weights.filter(([r]) => ['SR','SSR','UR'].includes(r));
+  let roll = state.rng() * weights.reduce((a, [, w]) => a + w, 0), rarity = guaranteed ? 'SR' : 'N';
+  for (const [r, w] of weights) { if ((roll -= w) <= 0) { rarity = r; break; } }
+  const pool = CARD_POOL.filter(c => c.rarity === rarity);
+  const card = pool[Math.floor(state.rng() * pool.length)];
+  const isNew = !p.cards.includes(card.id);
+  const before = totalStats(state)[card.stat];
+  if (card.stat==='luck') p.luck += card.amount;
+  else { p.bonus[card.stat] += card.amount;
+    if (card.stat==='hp') { p.maxHp += card.amount*6; p.hp = Math.min(p.maxHp, p.hp + card.amount*6); } }
+  const after = totalStats(state)[card.stat];
+  let dupBonus = 0;
+  if (!isNew && !free) { dupBonus = 3; p.shards += dupBonus; }
+  p.cards.push(card.id); p.skillPoints += card.points; state.lastCard = card;
+  p.pity = (rarity === 'SR' || rarity === 'SSR' || rarity === 'UR') ? 0 : p.pity + 1;
+  const totalsAfter = totalStats(state);
+  state.lastDraw = { card, isNew, dupBonus, before, after, totalAfter: totalsAfter[card.stat],
+    totalLabel: STAT_TOTAL_LABEL[card.stat], totals: totalsAfter,
+    collection: new Set(p.cards).size, pity: p.pity, pityBefore, guaranteed,
+    pityLeft: Math.max(0, 10 - p.pity), skillPoints: p.skillPoints, shards: p.shards,
+    suggestion: card.points>=5 ? '点数多，先加攻击或幸运' : p.hp < p.maxHp*0.4 ? '血量偏低，建议先加生命' : '先补最弱属性，或攒着等Boss层' };
+  log(state, `Drew [${rarity}] ${card.emoji} ${card.name} (${card.en}) — ${card.effectText}，+${card.points} skill points!`);
+  return true;
+}
+
+// Snipe only locks a target the hero can actually see: within 8 cells,
+// inside the FOV set, with clear line of sight. No through-wall sleep-kills.
+export function snipeTarget(state) {
+  const p = state.player;
+  return state.enemies
+    .filter(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 8 &&
+      state.visible.has(e.x + ',' + e.y) && hasLOS(state, p.x, p.y, e.x, e.y))
+    .sort((a, b) => (Math.abs(a.x - p.x) + Math.abs(a.y - p.y)) -
+                    (Math.abs(b.x - p.x) + Math.abs(b.y - p.y)))[0] || null;
+}
+export const floorLimited = sk => sk.kind === 'freedraw' || sk.kind === 'luck';
+export const skillUsedThisFloor = (state, sk) => !!(state.skillFloorUses && state.skillFloorUses[sk.kind]);
 
 // Returns true if the action consumed a turn.
 export function act(state, action) {
@@ -597,7 +672,12 @@ export function act(state, action) {
     }
     if (!moved) { log(state,'身后是墙，闪不开。'); state.wallHits++; return false; }
     state.dodgeCd=4; state.invuln=2; state.idleTurns=0;
-    log(state,'💨 闪避翻滚！残影留在原地，下一次伤害会被躲开。');
+    log(state,'💨 闪避翻滚！残影留在原地，接下来2个敌方回合的攻击会被躲开。');
+    if (state.grid[p.y][p.x] === T.TRAP) {
+      const dealt = 3 + state.floor; p.hp -= dealt; state.grid[p.y][p.x] = T.FLOOR;
+      log(state, `翻滚压中尖刺陷阱！你受到 ${dealt} 点伤害。`);
+      if (p.hp <= 0) { p.hp = 0; state.over = true; state.deaths++; log(state, 'The trap claims you. Press R to try again.'); computeFOV(state); return true; }
+    }
     pickup(state); afterPlayerAction(state); return true;
   }
   if (action.type === 'potion') {
@@ -615,36 +695,11 @@ export function act(state, action) {
     state.turn++; return true;
   }
   if (action.type === 'draw') {
+    if ((state.drawsThisFloor || 0) >= MAX_DRAWS_PER_FLOOR) {
+      log(state, `卡池每层最多抽${MAX_DRAWS_PER_FLOOR}张，这层已经抽满啦。下楼再抽，别在一层刷成无敌。`); return false; }
     if (p.shards < 10) { log(state, 'Not enough shards to draw (need 10). Kill monsters to earn shards.'); return false; }
     p.shards -= 10;
-    const pityBefore = p.pity;
-    const guaranteed = pityBefore >= 9; // 第10抽保底：必出 SR 或以上
-    const luckBoost = 1 + Math.max(-5, p.luck) * 0.16 + (p.job && p.job.pity ? p.pity * 0.25 : 0);
-    let weights = Object.entries(RARITY).map(([r, v]) =>
-      [r, v.weight * (r === 'SSR' || r === 'UR' ? Math.max(0.2, luckBoost) : r === 'SR' ? Math.max(0.4, 1 + (luckBoost - 1) / 2) : 1)]);
-    if (guaranteed) weights = weights.filter(([r]) => ['SR','SSR','UR'].includes(r));
-    let roll = state.rng() * weights.reduce((a, [, w]) => a + w, 0), rarity = guaranteed ? 'SR' : 'N';
-    for (const [r, w] of weights) { if ((roll -= w) <= 0) { rarity = r; break; } }
-    const pool = CARD_POOL.filter(c => c.rarity === rarity);
-    const card = pool[Math.floor(state.rng() * pool.length)];
-    const isNew = !p.cards.includes(card.id);
-    const before = card.stat==='luck' ? p.luck : p.bonus[card.stat];
-    if (card.stat==='luck') p.luck += card.amount;
-    else { p.bonus[card.stat] += card.amount;
-      if (card.stat==='hp') { p.maxHp += card.amount*6; p.hp = Math.min(p.maxHp, p.hp + card.amount*6); } }
-    const after = card.stat==='luck' ? p.luck : p.bonus[card.stat];
-    let dupBonus = 0;
-    if (!isNew) { dupBonus = 3; p.shards += dupBonus; }
-    p.cards.push(card.id); p.skillPoints += card.points; state.lastCard = card;
-    p.pity = (rarity === 'SR' || rarity === 'SSR' || rarity === 'UR') ? 0 : p.pity + 1;
-    const totalsAfter = totalStats(state);
-    state.lastDraw = { card, isNew, dupBonus, before, after, totalAfter: totalsAfter[card.stat],
-      totalLabel: STAT_TOTAL_LABEL[card.stat], totals: totalsAfter,
-      collection: new Set(p.cards).size, pity: p.pity, pityBefore, guaranteed,
-      pityLeft: Math.max(0, 10 - p.pity), skillPoints: p.skillPoints, shards: p.shards,
-      suggestion: card.points>=5 ? '点数多，先加攻击或幸运' : p.hp < p.maxHp*0.4 ? '血量偏低，建议先加生命' : '先补最弱属性，或攒着等Boss层' };
-    log(state, `Drew [${rarity}] ${card.emoji} ${card.name} (${card.en}) — ${card.effectText}，+${card.points} skill points!`);
-    return true;
+    return performDraw(state);
   }
   if (action.type === 'allocate') {
     const stat = action.stat;
@@ -664,32 +719,38 @@ export function act(state, action) {
     const sk = p.job && p.job.skills[action.index];
     if (!sk) return false;
     if (p.cooldowns[action.index] > 0) { log(state, `${sk.name} 还在冷却（${p.cooldowns[action.index]}回合）。`); return false; }
+    if (floorLimited(sk) && skillUsedThisFloor(state, sk)) {
+      log(state, `${sk.name}：每层只能用1次，这层已经用过啦。下楼再说，别挂机刷。`); return false; }
+    if (sk.kind === 'freedraw' && (state.drawsThisFloor || 0) >= MAX_DRAWS_PER_FLOOR) {
+      log(state, `${sk.name}：这层已经抽满${MAX_DRAWS_PER_FLOOR}张啦，免费抽也算。下楼再用。`); return false; }
     // Strict logic: a skill that cannot do anything does not eat its cooldown.
     if (sk.kind === 'heal' && p.hp >= p.maxHp) { log(state, `${sk.name}：血是满的，现在用浪费。`); return false; }
-    if ((sk.kind === 'blast' || sk.kind === 'snipe') &&
-        !state.enemies.some(e => sk.kind === 'snipe' || Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 2)) {
-      log(state, `${sk.name}：${sk.kind === 'snipe' ? '附近没有敌人' : '两格内没有敌人'}，先走近再放。`); return false; }
+    if (sk.kind === 'blast' && !state.enemies.some(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 2)) {
+      log(state, `${sk.name}：两格内没有敌人，先走近再放。`); return false; }
+    if (sk.kind === 'snipe' && !snipeTarget(state)) {
+      log(state, `${sk.name}：视野内8格没有能瞄准的敌人（隔墙的不算），先走近看清再放。`); return false; }
     p.cooldowns[action.index] = sk.cd;
+    if (floorLimited(sk)) state.skillFloorUses[sk.kind] = true;
     state.lastSkillFx = { name:sk.name, kind:sk.kind, fx:sk.fx, x:p.x, y:p.y };
     log(state, `${sk.emoji} ${sk.name}！${sk.desc}`);
     if (sk.kind === 'heal') { const h = Math.min(sk.power, p.maxHp - p.hp); p.hp += h; log(state, `Recovered ${h} HP.`); }
-    else if (sk.kind === 'luck') { p.luck += sk.power; log(state, `Luck is now ${p.luck}.`); }
+    else if (sk.kind === 'luck') { p.tempLuck = { amount: sk.power, turns: sk.turns || 6 }; log(state, `临时幸运 +${sk.power}（${sk.turns || 6}回合），现在总幸运 ${totalStats(state).luck}。`); }
     else if (sk.kind === 'buff') { p.temp[sk.stat] += sk.power; p.temp.turns = Math.max(p.temp.turns, sk.turns); }
-    else if (sk.kind === 'freedraw') { p.shards += 10; act(state, { type: 'draw' }); }
+    else if (sk.kind === 'freedraw') { performDraw(state, true); }
     else if (sk.kind === 'blast' || sk.kind === 'snipe') {
       let targets = state.enemies.filter(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 2);
-      if (sk.kind === 'snipe') targets = [...state.enemies].sort((a, b) =>
-        (Math.abs(a.x - p.x) + Math.abs(a.y - p.y)) - (Math.abs(b.x - p.x) + Math.abs(b.y - p.y))).slice(0, 1);
+      if (sk.kind === 'snipe') { const t = snipeTarget(state); targets = t ? [t] : []; }
       if (!targets.length) log(state, '...but nobody was in range. Awkward.');
       for (const e of targets) {
+        e.awake = true;
         const dealt = Math.max(1, sk.power - e.def); e.hp -= dealt;
         state.lastHits.push({ x:e.x, y:e.y, kind:e.kind, bossType:e.bossType||null, name:e.name, damage:dealt,
           crit:false, killed:e.hp<=0, source:'skill', skillName:sk.name, fx:sk.fx, hitFx:enemyHitFx(e), fromX:p.x, fromY:p.y });
         log(state, `${sk.name} hits the ${e.name} for ${dealt}.`);
         if (e.hp <= 0) { state.enemies = state.enemies.filter(x => x !== e); p.kills++;
-          p.shards += e.kind === 'boss' ? 20 : 2 + Math.floor(state.floor / 5);
+          p.shards += e.kind === 'boss' ? 20 : killShards(state);
           log(state, `The ${e.name} dies. +${e.xp} XP.`); gainXp(state, e.xp);
-          if (e.kind === 'boss' && state.floor >= MAX_FLOOR) { state.won = true; state.over = true; log(state, 'The final Warden falls — YOU WIN!'); } }
+          if (e.kind === 'boss' && state.floor >= MAX_FLOOR) { state.won = true; state.over = true; log(state, '团团摘下歪掉的皇冠：「醒啦！」你睁开眼，病房的灯很亮，枕边有只猫。YOU WIN — 你醒过来了。'); } }
       }
     }
     if (!state.over) afterPlayerAction(state);
@@ -705,7 +766,7 @@ export function act(state, action) {
       const dealt = 3 + state.floor; p.hp -= dealt;
       log(state, `A spike trap! You take ${dealt} damage.`);
       state.grid[ny][nx] = T.FLOOR;
-      if (p.hp <= 0) { p.hp = 0; state.over = true; log(state, 'The trap claims you. Press R to try again.'); computeFOV(state); return true; }
+      if (p.hp <= 0) { p.hp = 0; state.over = true; state.deaths++; log(state, 'The trap claims you. Press R to try again.'); computeFOV(state); return true; }
     }
     pickup(state);
     if (state.grid[ny][nx] === T.STAIRS) log(state, 'Stairs down. Press > (Shift+.) or the Descend button.');
@@ -724,7 +785,9 @@ export function actionState(state) {
   const no = reason => ({ enabled:false, reason });
   const yes = { enabled:true, reason:'' };
   return {
-    draw: p.shards >= 10 ? yes : no(`碎片不够啦，抽卡要10个，你只有${p.shards}个。打怪或开宝箱补，别盯着卡池发呆。`),
+    draw: (state.drawsThisFloor || 0) >= MAX_DRAWS_PER_FLOOR
+      ? no(`卡池每层最多抽${MAX_DRAWS_PER_FLOOR}张，这层抽满啦。碎片留着下楼再抽，团团盯着你呢。`)
+      : p.shards >= 10 ? yes : no(`碎片不够啦，抽卡要10个，你只有${p.shards}个。打怪或开宝箱补，别盯着卡池发呆。`),
     allocate: p.skillPoints > 0 ? yes : no('技能点是0啦。先抽卡（10碎片）或打怪攒碎片，团团陪你攒。'),
     attack: foe ? yes : no('旁边没怪，挥空啦。走近了再按攻击，或者直接撞上去也行。'),
     potion: p.potions <= 0 ? no('药水用完啦。去小卖部或开宝箱补，别残血硬撑。')
@@ -735,10 +798,15 @@ export function actionState(state) {
     chest: chest ? yes : no('附近没有宝箱。走近宝藏点，头上冒感叹号了再点它。'),
     skills: p.job.skills.map((sk, i) =>
       p.cooldowns[i] > 0 ? no(`${sk.name}还在冷却，${p.cooldowns[i]}回合后能用。先用普攻，${p.job.attack.name}也很好用。`)
+      : floorLimited(sk) && skillUsedThisFloor(state, sk)
+        ? no(`${sk.name}每层只能用1次，这层已经用过啦。下楼再用，别挂机刷。`)
+      : sk.kind === 'freedraw' && (state.drawsThisFloor || 0) >= MAX_DRAWS_PER_FLOOR
+        ? no(`${sk.name}：这层已经抽满${MAX_DRAWS_PER_FLOOR}张啦，免费抽也算。下楼再用。`)
       : sk.kind === 'heal' && p.hp >= p.maxHp ? no(`${sk.name}是回血的，你血是满的，现在用浪费。`)
       : sk.kind === 'blast' && !state.enemies.some(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 2)
         ? no(`${sk.name}要打两格内的怪，附近没怪。走近了再放，别对着空气放大招。`)
-      : sk.kind === 'snipe' && !state.enemies.length ? no(`${sk.name}没有目标，这层怪都清完啦。`)
+      : sk.kind === 'snipe' && !snipeTarget(state)
+        ? no(`${sk.name}要瞄准视野内8格、没被墙挡住的怪。现在没有这种目标，走近看清再放。`)
       : yes),
   };
 }

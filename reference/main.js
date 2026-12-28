@@ -1,6 +1,6 @@
 import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState } from './core.js';
 import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif, jobSpritesReady, onJobSpritesReady } from './sprites.js';
-const BUILD = 'v2026.12.28-2125'; // visible build tag: if this is not on the start screen, it is a cached old page
+const BUILD = 'v2026.12.28-2140'; // visible build tag: if this is not on the start screen, it is a cached old page
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
@@ -98,6 +98,9 @@ function guideCheck(before) {
   if (p.hp <= p.maxHp * 0.3 && p.potions > 0 && Math.random() < 0.5) return guideSay(3);
   if (state.turn > 20 && p.cooldowns.every(c=>c===0) && Math.random() < 0.12) return guideSay(4);
   if (hour >= 0 && hour < 5 && Math.random() < 0.08) return guideSay(8);
+  // cat9 速通/乱逛: deep exploration this floor, or a fast descent pace.
+  if (state.visitedRooms.length >= 12 && Math.random() < 0.35) return guideSay(9);
+  if (state.floor >= 3 && state.turn <= state.floor * 55 && Math.random() < 0.2) return guideSay(9);
   if (before && state.kills === undefined) return;
 }
 
@@ -236,7 +239,7 @@ function renderRoute() {
     `<div class="route-now">${cur ? `${cur.theme.icon} 现在：<b>${cur.theme.name}</b> · ${NODE_TYPES[cur.node].icon}${NODE_TYPES[cur.node].name}` : '走廊里'}</div>` +
     `<div class="route-line">${nodes}</div>` +
     `<div class="route-meta">🧩 记忆碎片 <b>${state.memory.length}/${MEMORY_THEMES.length}</b> · 已探索节点 ${state.visitedRooms.length}/${state.rooms.length}<br>` +
-    `<span style="color:#8a8068">选路走：👹精英更凶更赚 · 🛒小卖部 · 🛏️休息回血 · 🎁宝藏 · 🧩记忆房拼故事。团团还会伸爪子改墙。</span></div>`;
+    `<span style="color:#8a8068">路线预览（本层18个节点依次经过）：👹精英更凶更赚 · 🛒小卖部 · 🛏️休息回血 · 🎁宝藏 · 🧩记忆房拼故事。团团还会伸爪子改墙。</span></div>`;
 }
 function allocButtonsHTML(totals) {
   const can = actionState(state).allocate;
@@ -245,7 +248,7 @@ function allocButtonsHTML(totals) {
       const step = k === 'hp' ? 6 : k === 'crit' || k === 'speed' ? 2 : 1;
       const suffix = (k === 'crit' || k === 'speed') ? '%' : '';
       const locked = can.enabled ? '' : ` class="locked" aria-disabled="true" title="${can.reason}"`;
-      return `<button type="button" data-alloc="${k}"${locked}>${label} +1<br><small>总 ${totals[k]}${suffix} → ${totals[k] + step}${suffix}${can.enabled ? '' : ' · 无技能点'}</small></button>`;
+      return `<button type="button" data-alloc="${k}"${locked}>${label} +${step}${suffix}（1加点）<br><small>总 ${totals[k]}${suffix} → ${totals[k] + step}${suffix}${can.enabled ? '' : ' · 无技能点'}</small></button>`;
     }).join('');
 }
 function setLocked(el, st, label) {
@@ -301,7 +304,7 @@ function renderHud() {
     buildEl.innerHTML =
       `💎 碎片 <b data-build="shards"></b>（抽卡10/次，杀怪掉） · ✨ 技能点 <b data-build="skillPoints"></b><br>` +
       `🍀 幸运 <b data-build="luck"></b>（越高越容易出SSR/UR） · 🃏 收集 <b data-build="uniq"></b><br>` +
-      `🌈 保底 <b data-build="pity"></b><span class="meter pity"><i data-build-meter="pity"></i></span> <span data-build="pity-note"></span>` +
+      `🎴 本层抽卡 <b data-build="draws"></b> · 🌈 保底 <b data-build="pity"></b><span class="meter pity"><i data-build-meter="pity"></i></span> <span data-build="pity-note"></span>` +
       `<br><span style="color:#8a8068">保底保的是稀有度（SR/SSR/UR），不是技能点：没出SR+时每抽保底+1，出SR+立刻清零；技能点照常按卡面给。</span>` +
       `<button type="button" id="drawbtn"></button>` +
       `<div class="alloc">` + allocButtonsHTML(totalsNow) +
@@ -316,8 +319,9 @@ function renderHud() {
   }
   setText(buildEl.querySelector('[data-build="shards"]'), p.shards);
   setText(buildEl.querySelector('[data-build="skillPoints"]'), p.skillPoints);
-  setText(buildEl.querySelector('[data-build="luck"]'), p.luck);
+  setText(buildEl.querySelector('[data-build="luck"]'), totalStats(state).luck);
   setText(buildEl.querySelector('[data-build="uniq"]'), `${uniq}/${CARD_POOL.length}`);
+  setText(buildEl.querySelector('[data-build="draws"]'), `${state.drawsThisFloor || 0}/3`);
   setText(buildEl.querySelector('[data-build="pity"]'), `${p.pity}/10`);
   buildEl.querySelector('[data-build-meter="pity"]').style.width = (p.pity * 10) + '%';
   setText(buildEl.querySelector('[data-build="pity-note"]'),
@@ -325,7 +329,7 @@ function renderHud() {
   const drawBtn = $('drawbtn'), drawSt = actionState(state).draw;
   drawBtn.classList.toggle('locked', !drawSt.enabled);
   drawBtn.setAttribute('aria-disabled', String(!drawSt.enabled));
-  setText(drawBtn, `🎰 抽卡 Draw (G) · 10💎${drawSt.enabled ? '' : ` · 还差${10 - p.shards}碎片`}`);
+  setText(drawBtn, `🎰 抽卡 Draw (G) · 10💎${drawSt.enabled ? '' : (state.drawsThisFloor || 0) >= 3 ? ' · 本层抽满3张' : ` · 还差${10 - p.shards}碎片`}`);
   const allocSt = actionState(state).allocate;
   buildEl.querySelectorAll('[data-alloc]').forEach(b => {
     const k = b.dataset.alloc;
@@ -342,7 +346,8 @@ function renderHud() {
   if (sigChanged('skills', skillSig)) { $('skills').innerHTML = p.job.skills.map((sk, i) => {
     const st = skillStates[i];
     const why = st.enabled ? '就绪' : p.cooldowns[i] ? `冷却${p.cooldowns[i]}回合`
-      : sk.kind === 'heal' ? '满血不用' : '附近没怪';
+      : /每层只能用1次/.test(st.reason) ? '本层已用'
+      : sk.kind === 'heal' ? '满血不用' : sk.kind === 'snipe' ? '视野内没目标' : '附近没怪';
     return `<button type="button" data-skill="${i}" class="skillbtn kind-${sk.kind}${st.enabled ? '' : ' locked'}" aria-disabled="${!st.enabled}" title="${st.enabled ? sk.desc : st.reason}"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1} · ${why}</small></span></button>`;
   }).join('');
   document.querySelectorAll('#skills [data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
@@ -360,15 +365,18 @@ function renderHud() {
   }
   if (state.over) {
     if (!deathCounted) { deathCounted = true;
-      if (state.won) store.del('deepvault-save');
-      else store.set('deepvault-deaths', String(totalDeaths() + 1)); }
+      // Death is permanent: the floor checkpoint is deleted on death too.
+      store.del('deepvault-save');
+      if (!state.won) { store.set('deepvault-deaths', String(totalDeaths() + 1)); guideSay(7); } }
     overlay.hidden = false;
     overlayCard.innerHTML = state.won
-      ? `<h2>🏆 YOU WIN!</h2><p>The Vault Warden falls. The treasure is yours.</p>
+      ? `<h2>🏆 醒过来了 · YOU WIN!</h2>
+         <p>团团摘下歪掉的皇冠，扑进你怀里：「醒啦醒啦！三十层都走完了，这次不许再睡过去。」</p>
+         <p>你睁开眼，病房的灯很亮，心电图滴答作响，枕边趴着一只猫。${state.memory.length >= 8 ? '八段记忆全拼齐了，醒来时什么都没落下。' : `记忆碎片 ${state.memory.length}/8，有些梦里的事醒来就忘了。`}</p>
          <p>Floor ${state.floor} · ${p.kills} kills · ${p.gold} gold · ${state.turn} turns · seed ${state.seed}</p>
          <button onclick="document.getElementById('random').click()">🎲 New run</button>`
-      : `<h2>💀 YOU DIED</h2><p>The Deep Vault claims another hero on floor ${state.floor}.</p>
-         <p>${p.kills} kills · ${p.gold} gold · ${state.turn} turns · seed ${state.seed}</p>
+      : `<h2>💀 YOU DIED</h2><p>你在第 ${state.floor} 层倒下。团团：「${state.guideLine || deathTaunt()}」</p>
+         <p>死亡是永久的：本局存档已删除，刷新也不能继续。${p.kills} kills · ${p.gold} gold · ${state.turn} turns · seed ${state.seed}</p>
          <button onclick="document.getElementById('new').click()">↻ Retry same seed</button>
          <button onclick="document.getElementById('random').click()">🎲 New seed</button>`;
   } else if (confirmed) overlay.hidden = true;
@@ -671,10 +679,10 @@ function drawCard() {
     `<div class="gcard ${c.rarity}"><div class="no">No.${c.id+1}/48 · ${d.isNew?'新卡入图鉴':'重复卡'}</div>` +
     `<div><span class="rarity-ribbon">${c.rarity}</span></div><div class="stars">${stars}</div>` +
     `<canvas class="art" id="cardart" width="264" height="198"></canvas><div class="cname">${c.emoji} ${c.name}</div><div class="cen">${c.en}</div>` +
-    `<div class="effect">立刻生效：${c.statLabel} ${d.before} → ${d.after}（+${c.amount}）</div>` +
+    `<div class="effect">立刻生效：${c.statLabel} ${d.before} → ${d.after}（+${d.after - d.before}${(c.stat==='crit'||c.stat==='speed') ? '%' : ''}，+${c.amount}加点）</div>` +
     `<div class="pts">✨ 技能点 +${c.points}</div><div class="flavor">${c.flavor}</div></div>` +
     `<div class="cardfeedback">🎉 抽到 <b>${c.rarity} · ${c.name}</b>${d.isNew?'（新卡）':'（重复卡，转化碎片 +'+d.dupBonus+'）'}<br>` +
-    `· 属性变化：<span class="gain">${c.statLabel} +${c.amount}</span>，现在是 ${d.after}<br>` +
+    `· 属性变化：<span class="gain">${c.statLabel} ${d.before} → ${d.after}（+${d.after - d.before}${(c.stat==='crit'||c.stat==='speed') ? '%' : ''}）</span><br>` +
     `· 技能点：<span class="gain">+${c.points}</span>，当前共 <b>${d.skillPoints}</b> 点，可自由加点<br>` +
     `· 收集进度：${d.collection}/48 · 剩余碎片：${d.shards}<br>` +
     `· 保底：${d.guaranteed ? '<span class="gain">这一抽是保底触发，必出SR+，已清零重新累计</span>' : d.pity===0 ? '抽到SR+，保底已清零（0/10）' : `没出SR+，保底 ${d.pityBefore} → <b>${d.pity}/10</b>，还差 <b>${d.pityLeft}</b> 抽必出SR+`}<br>` +
@@ -797,7 +805,7 @@ function showStartScreen() {
     `<button type="button" class="bigbtn" id="startdraw">🎰 开始 · 抽取职业</button>` +
     (save ? `<button type="button" class="subbtn" id="resumesave">💾 继续存档 · 第${save.floor}层 · ${saveJob}</button>` : '') +
     `<button type="button" class="subbtn" id="startnewseed">🎲 换个种子重新开</button>` +
-    `<p style="color:#8a8068;font-size:12.5px">Seed ${state.seed} · 每过一层自动存档 · 点开始才会抽职业 · ${BUILD}</p>`;
+    `<p style="color:#8a8068;font-size:12.5px">Seed ${state.seed} · 每过一层自动存档，死亡删档 · 点开始才会抽职业 · ${BUILD}</p>`;
   const sc = $('startcat').getContext('2d'); sc.imageSmoothingEnabled = false;
   sc.drawImage(spriteCanvas('guidecat'), 4, 2, 182, 182);
   $('startdraw').onclick = drawJobAnimation;
@@ -838,13 +846,15 @@ onJobSpritesReady(() => {
 });
 function showJobConfirm() {
   const p = state.player, j = p.job;
-  const stats = [['攻击',5+p.bonus.atk],['防御',3+p.bonus.def],['生命',Math.round(p.maxHp/6)],['暴击',3+p.bonus.crit],['闪避',3+p.bonus.speed],['幸运',5+p.luck]];
+  const tot = totalStats(state);
+  const stats = [['总攻击',tot.atk,'',30],['总防御',tot.def,'',30],['生命上限',tot.hp,'',120],
+    ['暴击率',tot.crit,'%',75],['闪避率',tot.speed,'%',50],['幸运',tot.luck,'',20]];
   overlay.hidden = false;
   overlayCard.className = 'jobconfirm';
   overlayCard.innerHTML =
     `<canvas class="portrait" id="jobportrait" width="192" height="192"></canvas>` +
     `<span class="tag">你抽到的职业</span><h2>${j.emoji} ${j.name}</h2><p>${j.en} · ${j.desc}</p>` +
-    stats.map(([label,v])=>`<div class="stat"><span>${label}</span><span class="bar"><i style="width:${Math.max(4,Math.min(100,v*10))}%"></i></span><b>${v}</b></div>`).join('') +
+    stats.map(([label,v,suffix,cap])=>`<div class="stat"><span>${label}</span><span class="bar"><i style="width:${Math.max(4,Math.min(100,(label==='幸运' ? v+5 : v)/cap*100))}%"></i></span><b>${v}${suffix}</b></div>`).join('') +
     `<div class="skill"><b>普攻</b> · 撞向敌人攻击，弹道是${{ 'night-snack':'旋转面碗','slacker':'甩出去的咸鱼','all-nighter':'抛物线月亮','big-eater':'旋转饭碗','off-banner':'旋转卡牌','stubborn':'嘴炮气泡','lying-flat':'飞枕头'}[j.id]}。Space闪避翻滚，F开宝箱。</div>` +
     j.skills.map((sk,i)=>`<div class="skill"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span><b>技能${i+1} ${sk.name}</b>（${sk.kindLabel} · 冷却${sk.cd}回合）· ${sk.desc}</span></div>`).join('') +
     `<p>团团蹲在入口边：「看清啦？三十层在下面等你，别一上来就死给我看。」</p>` +
