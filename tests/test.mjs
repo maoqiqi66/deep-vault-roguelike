@@ -267,9 +267,9 @@ ok('locked allocate/draw change nothing', (() => {
 import { readFileSync } from 'node:fs';
 const spritesSrc = readFileSync(new URL('../reference/sprites.js', import.meta.url), 'utf8');
 const embedded = [...spritesSrc.matchAll(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/g)];
-ok('7 C job textures embedded', embedded.length === 7);
-ok('each embedded texture under 48KB base64 (256px, fast decode)',
-  embedded.every(m => m[1].length < 48000));
+ok('7 C job + 3 boss textures embedded', embedded.length === 10);
+ok('each embedded texture under 60KB base64 (fast decode)',
+  embedded.every(m => m[1].length < 60000));
 ok('slot waits for texture decode (jobSpritesReady gate)',
   readFileSync(new URL('../reference/main.js', import.meta.url), 'utf8').includes('await Promise.race([jobSpritesReady'));
 
@@ -343,9 +343,11 @@ ok('8/8 memory awakens: +3 skill points, full heal, +4 shards',
   gmem.player.skillPoints === spMem + 3 && gmem.player.hp === gmem.player.maxHp &&
   gmem.player.shards === shardsMem + 4);
 const mainSrc = readFileSync(new URL('../reference/main.js', import.meta.url), 'utf8');
-ok('death deletes save and fires cat7 lines; cat9 reachable; route is preview',
-  mainSrc.includes("store.del('deepvault-save')") && mainSrc.includes('guideSay(7)') &&
-  mainSrc.includes('guideSay(9)') && mainSrc.includes('路线预览') && !mainSrc.includes('选路走'));
+ok('death retries current floor checkpoint; cat7/cat9 reachable; route branches',
+  !mainSrc.includes("store.del('deepvault-save')") && mainSrc.includes('id="retryfloor"') &&
+  mainSrc.includes('从第 ${checkpoint ? checkpoint.floor : state.floor} 层入口重开') &&
+  mainSrc.includes('guideSay(7)') && mainSrc.includes('guideSay(9)') &&
+  mainSrc.includes('真分支') && mainSrc.includes('继续游戏 · 读第'));
 const gcap = createGame(99); gcap.player.shards = 99;
 act(gcap, {type:'draw'}); act(gcap, {type:'draw'}); act(gcap, {type:'draw'});
 ok('draw cap: max 3 cards per floor, 4th refused and greyed',
@@ -353,6 +355,19 @@ ok('draw cap: max 3 cards per floor, 4th refused and greyed',
   !actionState(gcap).draw.enabled && /抽满/.test(actionState(gcap).draw.reason));
 ok('job confirm uses true totalStats', mainSrc.includes('const tot = totalStats(state)') &&
   !mainSrc.includes('5+p.bonus.atk'));
+
+const branchGame = createGame(20261228);
+const branchLinks = branchGame.rooms.reduce((n, r) => n + (r.links || []).filter(i => i > r.idx + 1).length, 0);
+ok('route has upper/lower branches and skip-link corridors',
+  branchGame.rooms.some(r => r.branch === 'upper') && branchGame.rooms.some(r => r.branch === 'lower') &&
+  branchLinks >= 5 && branchGame.rooms.every(r => (r.links || []).length >= 1));
+const spriteSrc = readFileSync(new URL('../reference/sprites.js', import.meta.url), 'utf8');
+ok('three approved boss textures embedded and used by spriteCanvas',
+  spriteSrc.includes('BOSS_SPRITE_DATA') && spriteSrc.includes('cerberus:') &&
+  spriteSrc.includes('demon:') && spriteSrc.includes('tuantuan:') &&
+  spriteSrc.includes('TEXTURE_SPRITE_DATA'));
+ok('all 100 Tuantuan lines have reachable category triggers',
+  [0,1,2,3,4,5,6,7,8,9].every(i => mainSrc.includes(`guideSay(${i})`)));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

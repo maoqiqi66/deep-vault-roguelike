@@ -339,3 +339,29 @@ body.scrolling .panel,body.scrolling button,body.scrolling canvas{box-shadow:inh
  #tut-title{display:block;margin:4px 0 1px;font-size:17px}
  #tut-goal{width:100%;padding:12px}
 }
+
+/* --- 2205: boss textures, floor retry, obvious save, branch route --- */
+#bossbar{display:flex;align-items:center;gap:10px;text-align:left;max-width:760px}
+#bossbar[hidden]{display:none}
+#bossportrait{width:72px;height:72px;flex:0 0 72px;border:2px solid #ff8fab;border-radius:16px;background:#120e20}
+.bossmeta{flex:1;min-width:0}
+.route-branch{display:flex;align-items:center;gap:7px;margin:5px 0}
+.route-branch>b{flex:0 0 34px;color:#ffd166;font-size:12px}
+.route-branch .route-line{margin:0}
+.savecard{display:grid;gap:3px;margin:14px 0 4px;padding:13px 14px;text-align:left;
+ background:#241c3d;border:2px solid #f0c75e;border-radius:14px;color:#f3e9c8;line-height:1.55}
+.savecard b{color:#ffd166;font-size:17px}.savecard small{color:#b8ae94}
+.startscreen .resumebtn{font-size:20px;padding:18px 12px}
+.endscreen{text-align:center;max-width:560px}
+.endscreen .endportrait{display:block;width:min(220px,72vw);height:auto;aspect-ratio:1;margin:0 auto 10px;
+ border:2px solid #fda4af;border-radius:22px;background:#120e20}
+.endscreen .bigbtn,.endscreen .subbtn{display:block;width:100%;margin:10px 0;padding:15px;font-size:17px;font-weight:900}
+.endscreen .bigbtn{background:linear-gradient(#f3d896,#d9ae57);color:#2a1d05;border-color:#f0c75e}
+.endscreen .memorylist{line-height:1.9;color:#cfc6a8}
+@media(max-width:640px){
+ #bossportrait{width:58px;height:58px;flex-basis:58px;border-radius:13px}
+ #bossbar{gap:8px;font-size:12px}
+ .route-branch{align-items:flex-start}.route-branch>b{flex-basis:30px;padding-top:4px}
+ .node{width:25px;height:25px}
+ .savecard{padding:12px}.startscreen .resumebtn{font-size:18px}
+}

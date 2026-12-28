@@ -1,6 +1,6 @@
 import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState } from './core.js';
 import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif, jobSpritesReady, onJobSpritesReady } from './sprites.js';
-const BUILD = 'v2026.12.28-2150'; // visible build tag: if this is not on the start screen, it is a cached old page
+const BUILD = 'v2026.12.28-2205'; // visible build tag: if this is not on the start screen, it is a cached old page
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
@@ -245,16 +245,22 @@ function updateStatChips() {
 function renderRoute() {
   const el = $('route'); if (!el) return;
   const cur = state.rooms[state.currentRoom];
-  const nodes = state.rooms.map(r => {
+  const nodeHtml = r => {
     const n = NODE_TYPES[r.node];
     const cls = r.idx === state.currentRoom ? 'cur' : state.visitedRooms.includes(r.idx) ? 'done' : 'todo';
-    return `<span class="node ${cls}" title="${r.theme.name} · ${n.name}">${n.icon}</span>`;
-  }).join('<span class="node-link"></span>');
+    const links = (r.links || []).map(i => i + 1).join('/');
+    return `<span class="node ${cls}" title="${r.theme.name} · ${n.name} · 连向节点${links}">${n.icon}</span>`;
+  };
+  const branchRow = (branch, label) => {
+    const rooms = state.rooms.filter(r => r.branch === branch);
+    return rooms.length ? `<div class="route-branch"><b>${label}</b><span class="route-line">${rooms.map(nodeHtml).join('<span class="node-link"></span>')}</span></div>` : '';
+  };
+  const branchLinks = state.rooms.reduce((n, r) => n + (r.links || []).filter(i => i > r.idx + 1).length, 0);
   el.innerHTML =
-    `<div class="route-now">${cur ? `${cur.theme.icon} 现在：<b>${cur.theme.name}</b> · ${NODE_TYPES[cur.node].icon}${NODE_TYPES[cur.node].name}` : '走廊里'}</div>` +
-    `<div class="route-line">${nodes}</div>` +
-    `<div class="route-meta">🧩 记忆碎片 <b>${state.memory.length}/${MEMORY_THEMES.length}</b> · 已探索节点 ${state.visitedRooms.length}/${state.rooms.length}<br>` +
-    `<span style="color:#8a8068">路线预览（本层18个节点依次经过）：👹精英更凶更赚 · 🛒小卖部 · 🛏️休息回血 · 🎁宝藏 · 🧩记忆房拼故事。团团还会伸爪子改墙。</span></div>`;
+    `<div class="route-now">${cur ? `${cur.theme.icon} 现在：<b>${cur.theme.name}</b> · ${NODE_TYPES[cur.node].icon}${NODE_TYPES[cur.node].name} · ${cur.branch === 'upper' ? '上路' : '下路'}` : '走廊里 · 上下两路都能走'}</div>` +
+    branchRow('upper', '上路') + branchRow('lower', '下路') +
+    `<div class="route-meta">🧩 记忆碎片 <b>${state.memory.length}/${MEMORY_THEMES.length}</b> · 已探索节点 ${state.visitedRooms.length}/${state.rooms.length} · 分叉近道 ${branchLinks} 条<br>` +
+    `<span style="color:#8a8068">真分支：上下两路和斜走廊都能绕开精英房；点地图选路，团团金色目标条会指最近的未探索边缘。</span></div>`;
 }
 function allocButtonsHTML(totals) {
   const can = actionState(state).allocate;
@@ -371,8 +377,14 @@ function renderHud() {
   const boss = state.enemies.find(e => e.kind === 'boss' && state.visible.has(e.x + ',' + e.y));
   $('bossbar').hidden = !boss;
   if (boss) { $('bossfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
-    $('bossbar').firstChild.textContent = '👑 ' + boss.name + ' '; }
-  if (sigChanged('route', state.floor + '|' + state.currentRoom + '|' + state.visitedRooms.length + '|' + state.memory.length)) renderRoute();
+    $('bossbar').querySelector('span').textContent = `👑 ${boss.name} · ${boss.hp}/${boss.maxHp} `;
+    const bp = $('bossportrait');
+    if (bp && bp.dataset.boss !== (boss.bossType || boss.kind)) {
+      bp.dataset.boss = boss.bossType || boss.kind;
+      const bx = bp.getContext('2d'); bx.clearRect(0, 0, bp.width, bp.height);
+      bx.imageSmoothingEnabled = true; bx.drawImage(spriteCanvas(boss.bossType || boss.kind), 0, 0, bp.width, bp.height);
+    } }
+  if (sigChanged('route', state.floor + '|' + state.currentRoom + '|' + state.visitedRooms.join(',') + '|' + state.memory.length)) renderRoute();
   drawMinimap(); drawGuideCat(); updateActionButtons(); updateTutorial();
   if (sigChanged('log', state.log.length + '|' + (state.log[state.log.length - 1] || ''))) {
     logEl.innerHTML = state.log.slice(-14).map(m => `<div>${m}</div>`).join('');
@@ -380,20 +392,34 @@ function renderHud() {
   }
   if (state.over) {
     if (!deathCounted) { deathCounted = true;
-      // Death is permanent: the floor checkpoint is deleted on death too.
-      store.del('deepvault-save');
-      if (!state.won) { store.set('deepvault-deaths', String(totalDeaths() + 1)); guideSay(7); } }
+      if (!state.won) {
+        // Death retries the current floor from its entry checkpoint:
+        // keep the save, count the death, and let Tuantuan taunt (cat7).
+        if (!loadSave()) saveGame(true);
+        store.set('deepvault-deaths', String(totalDeaths() + 1)); guideSay(7);
+      } }
     overlay.hidden = false;
+    overlayCard.className = state.won ? 'endscreen win' : 'endscreen death';
+    const checkpoint = loadSave();
     overlayCard.innerHTML = state.won
-      ? `<h2>🏆 醒过来了 · YOU WIN!</h2>
+      ? `<canvas class="endportrait" id="endportrait" width="220" height="220"></canvas>
+         <h2>🏆 醒过来了 · YOU WIN!</h2>
          <p>团团摘下歪掉的皇冠，扑进你怀里：「醒啦醒啦！三十层都走完了，这次不许再睡过去。」</p>
          <p>你睁开眼，病房的灯很亮，心电图滴答作响，枕边趴着一只猫。${state.memory.length >= 8 ? '八段记忆全拼齐了，醒来时什么都没落下。' : `记忆碎片 ${state.memory.length}/8，有些梦里的事醒来就忘了。`}</p>
-         <p>Floor ${state.floor} · ${p.kills} kills · ${p.gold} gold · ${state.turn} turns · seed ${state.seed}</p>
-         <button onclick="document.getElementById('random').click()">🎲 New run</button>`
-      : `<h2>💀 YOU DIED</h2><p>你在第 ${state.floor} 层倒下。团团：「${state.guideLine || deathTaunt()}」</p>
-         <p>死亡是永久的：本局存档已删除，刷新也不能继续。${p.kills} kills · ${p.gold} gold · ${state.turn} turns · seed ${state.seed}</p>
-         <button onclick="document.getElementById('new').click()">↻ Retry same seed</button>
-         <button onclick="document.getElementById('random').click()">🎲 New seed</button>`;
+         <p class="memorylist">${MEMORY_THEMES.map(t => `${state.memory.includes(t.id) ? '✅' : '⬜'} ${t.icon}${t.name}`).join(' · ')}</p>
+         <p>第 ${state.floor} 层 · 击杀 ${p.kills} · 金币 ${p.gold} · ${state.turn} 回合 · 死亡 ${totalDeaths()} 次 · seed ${state.seed}</p>
+         <button type="button" class="bigbtn" onclick="document.getElementById('random').click()">🎲 再开一局</button>`
+      : `<h2>💀 倒在第 ${state.floor} 层</h2><p>团团：「${state.guideLine || deathTaunt()}」</p>
+         <p>不用从头来：点下面按钮，立刻回到<b>第 ${checkpoint ? checkpoint.floor : state.floor} 层入口</b>，职业、卡和加点都保留到进这层时，生命回满。</p>
+         <p>击杀 ${p.kills} · 金币 ${p.gold} · ${state.turn} 回合 · 已死亡 ${totalDeaths()} 次 · seed ${state.seed}</p>
+         <button type="button" class="bigbtn" id="retryfloor">🐾 从第 ${checkpoint ? checkpoint.floor : state.floor} 层入口重开</button>
+         <button type="button" class="subbtn" onclick="document.getElementById('new').click()">↻ 同种子从头开</button>
+         <button type="button" class="subbtn" onclick="document.getElementById('random').click()">🎲 换种子从头开</button>`;
+    const ep = $('endportrait');
+    if (ep) { const ex = ep.getContext('2d'); ex.imageSmoothingEnabled = true;
+      ex.drawImage(spriteCanvas('tuantuan'), 0, 0, ep.width, ep.height); }
+    const retry = $('retryfloor');
+    if (retry) retry.onclick = () => { const save = loadSave(); if (save) resumeSave(save, true); else newRun(state.seed); };
   } else if (confirmed) overlay.hidden = true;
   queueDraw();
 }
@@ -544,10 +570,10 @@ function draw(now) {
     let hx = ex, hy = ey, squash = 1;
     if (hf) { const k = (now - hf.t0) / 340, kick = Math.sin(k * Math.PI);
       hx += hf.dx * kick * 9; hy += hf.dy * kick * 9 - kick * 3; squash = 1 - kick * .16; }
-    const size = big ? TS + 16 : TS - 2;
+    const size = big ? TS * 2.35 : TS - 2;
     ctx.save(); ctx.translate(hx + size / 2, hy + size); ctx.scale(2 - squash > 1.16 ? 1.16 : 1 / squash, squash);
     ctx.translate(-(hx + size / 2), -(hy + size));
-    drawSprite(ctx, e.bossType || e.kind, hx + (big ? -8 : 1), hy + (big ? -12 : 0), size, e.x > p.x, 1,
+    drawSprite(ctx, e.bossType || e.kind, hx + (big ? TS / 2 - size / 2 : 1), hy + (big ? TS - size : 0), size, false, 1,
       !!(hf && now - hf.t0 < 130));
     ctx.restore();
     if (hf) { ctx.fillStyle = '#fef3c7'; ctx.font = `900 ${TS * .42}px monospace`; ctx.textAlign = 'center';
@@ -796,27 +822,32 @@ const store = { get(k){ try { return localStorage.getItem(k); } catch { return n
                 set(k,v){ try { localStorage.setItem(k,v); } catch {} },
                 del(k){ try { localStorage.removeItem(k); } catch {} } };
 const totalDeaths = () => +(store.get('deepvault-deaths') || 0);
-function saveGame() {
+function saveGame(reviveAtCheckpoint = false) {
   const p = state.player;
-  store.set('deepvault-save', JSON.stringify({ seed: state.seed, floor: state.floor, turn: state.turn,
-    player: { hp:p.hp, maxHp:p.maxHp, level:p.level, xp:p.xp, gold:p.gold, potions:p.potions,
+  store.set('deepvault-save', JSON.stringify({ version: 2, savedAt: Date.now(), seed: state.seed, floor: state.floor, turn: state.turn,
+    player: { hp: reviveAtCheckpoint ? p.maxHp : p.hp, maxHp:p.maxHp, level:p.level, xp:p.xp, gold:p.gold, potions:p.potions,
       weapon:p.weapon, armor:p.armor, kills:p.kills, shards:p.shards, skillPoints:p.skillPoints,
-      luck:p.luck, pity:p.pity, cards:p.cards, bonus:p.bonus, jobId:p.job.id }, memory: state.memory }));
+      luck:p.luck, pity:p.pity, cards:p.cards, bonus:p.bonus, jobId:p.job.id },
+    memory: state.memory, memoryAwakened: !!state.memoryAwakened,
+    guideUsed: [...state.guideUsed], deaths: totalDeaths() }));
 }
 function loadSave() { try { return JSON.parse(store.get('deepvault-save')); } catch { return null; } }
-function resumeSave(save) {
+function resumeSave(save, reviveFull = false) {
   state = createGame(save.seed); seedInput.value = save.seed;
   const sp = save.player;
   Object.assign(state.player, sp, { job: JOBS.find(j => j.id === sp.jobId) || state.player.job });
   state.rng = mulberry32((save.seed * 31 + save.floor * 7919) >>> 0);
   enterFloor(state, save.floor);
+  state.turn = save.turn || 0;
   state.memory = save.memory || [];
-  state.player.hp = Math.min(sp.hp, state.player.maxHp);
+  state.memoryAwakened = !!save.memoryAwakened;
+  state.guideUsed = new Set(save.guideUsed || []);
+  state.player.hp = reviveFull ? state.player.maxHp : Math.max(1, Math.min(sp.hp || state.player.maxHp, state.player.maxHp));
   particles = []; floaters = []; clearPath(); anim = null; afterimages = []; deathCounted = false;
   hudSig = {}; minimapKey = ''; minimapShownKey = ''; chaseWarnedFloor = 0; prevTotals = null;
   confirmed = true; overlay.hidden = true; overlayCard.className = '';
   renderHud();
-  guideSay(null, `存档点读好啦，第${save.floor}层。别再死给我看，尾巴勾人很累的。`);
+  guideSay(null, `读档成功：第${save.floor}层入口。职业、卡和加点都在，别再死给我看，尾巴勾人很累的。`);
 }
 const DEATH_TAUNTS = [
   '第一次死，算你探路。下次看清怪再撞上去。',
@@ -850,10 +881,11 @@ function showStartScreen() {
     `<p>你在一座地牢里醒来，耳边有很轻的铃铛声。<br>团团蹲在入口边，装作只是个新手向导。</p>` +
     `<p>三十层在下面。先抽你的职业，看清了再出发。</p>` +
     (totalDeaths() >= 2 ? `<p style="color:#ff8fab">团团：「你已经死过 ${totalDeaths()} 次了。这次争气点。」</p>` : '') +
-    `<button type="button" class="bigbtn" id="startdraw">🎰 开始 · 抽取职业</button>` +
-    (save ? `<button type="button" class="subbtn" id="resumesave">💾 继续存档 · 第${save.floor}层 · ${saveJob}</button>` : '') +
+    (save ? `<div class="savecard"><b>💾 找到存档</b><span>第 ${save.floor} 层入口 · ${saveJob} · 生命 ${save.player.hp}/${save.player.maxHp} · 收集卡 ${new Set(save.player.cards || []).size}/48 · 记忆 ${(save.memory || []).length}/8</span><small>死了也从这一层入口重开，不用从头打。</small></div>
+      <button type="button" class="bigbtn resumebtn" id="resumesave">▶ 继续游戏 · 读第 ${save.floor} 层存档</button>` : '') +
+    `<button type="button" class="${save ? 'subbtn' : 'bigbtn'}" id="startdraw">🎰 ${save ? '放弃存档，重新抽职业' : '开始 · 抽取职业'}</button>` +
     `<button type="button" class="subbtn" id="startnewseed">🎲 换个种子重新开</button>` +
-    `<p style="color:#8a8068;font-size:12.5px">Seed ${state.seed} · 每过一层自动存档，死亡删档 · 点开始才会抽职业 · ${BUILD}</p>`;
+    `<p style="color:#8a8068;font-size:12.5px">Seed ${state.seed} · 每进一层自动存档 · 死亡从本层入口重开 · ${BUILD}</p>`;
   const sc = $('startcat').getContext('2d'); sc.imageSmoothingEnabled = false;
   sc.drawImage(spriteCanvas('guidecat'), 4, 2, 182, 182);
   $('startdraw').onclick = drawJobAnimation;
@@ -887,10 +919,14 @@ async function drawJobAnimation() {
   tick();
 }
 
-onJobSpritesReady(() => {
+onJobSpritesReady(id => {
   const slot = $('slotcat'); if (slot && slotJobId) drawJobPortrait(slot, slotJobId);
   const port = $('jobportrait'); if (port && state) drawJobPortrait(port, state.player.job.id);
-  queueDraw();
+  const bp = $('bossportrait'); if (bp && bp.dataset.boss === id) bp.dataset.boss = '';
+  const ep = $('endportrait');
+  if (ep && id === 'tuantuan') { const ex = ep.getContext('2d'); ex.clearRect(0, 0, ep.width, ep.height);
+    ex.imageSmoothingEnabled = true; ex.drawImage(spriteCanvas('tuantuan'), 0, 0, ep.width, ep.height); }
+  if (state) renderHud(); else queueDraw();
 });
 function showJobConfirm() {
   const p = state.player, j = p.job;

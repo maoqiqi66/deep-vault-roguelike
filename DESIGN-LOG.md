@@ -51,7 +51,7 @@ card-reveal modal, settlement overlay. 51 tests pass.
   job-confirm/card numbers show true totals, death deletes the checkpoint,
   cat7/cat9 guide lines wired, 8/8 memory awakening, waking-up ending,
   route panel renamed to preview, generator guarantees 18 rooms.
-  94 tests pass; balance bot in tests/balance.mjs.
+  97 tests pass; balance bot in tests/balance.mjs.
 
 - v6 tap-to-move + objective guide (playtester feedback: phone D-pad was
   unusable because it sits below the map, and finished areas gave no

@@ -4,9 +4,9 @@
 <title>Deep Vault — Roguelike Dungeon</title>
 <link rel="stylesheet" href="style.css"></head>
 <body>
-<header><h1>⚔️ DEEP VAULT</h1><p>30层意识地牢 · 抽热梗卡加点 · 团团在入口等你 · death is permanent</p></header>
+<header><h1>⚔️ DEEP VAULT</h1><p>30层意识地牢 · 抽热梗卡加点 · 团团在入口等你 · 死了从本层入口重开</p></header>
 <div id="hud"></div>
-<div id="bossbar" hidden><span>👑 VAULT WARDEN</span><div class="bar"><i id="bossfill"></i></div></div>
+<div id="bossbar" hidden><canvas id="bossportrait" width="72" height="72" aria-hidden="true"></canvas><div class="bossmeta"><span>👑 VAULT WARDEN</span><div class="bar"><i id="bossfill"></i></div></div></div>
 <main id="layout">
   <section id="stage">
     <div id="tutorial" aria-live="polite">

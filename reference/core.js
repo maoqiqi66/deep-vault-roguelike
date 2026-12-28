@@ -209,14 +209,30 @@ function genFloor(rng, floor) {
     const r={x:W-9,y:H-8,w:7,h:6,cx:W-6,cy:H-5}; rooms.push(r);
     for(let j=r.y;j<r.y+r.h;j++)for(let i=r.x;i<r.x+r.w;i++)grid[j][i]=T.FLOOR;
   }
-  // Connect room centres in a chain with L corridors (guarantees connectivity).
-  const order = [...rooms].sort((a, b) => a.cx - b.cx);
-  for (let i = 1; i < order.length; i++) {
-    let { cx: x, cy: y } = order[i - 1]; const { cx: tx, cy: ty } = order[i];
-    while (x !== tx) { grid[y][x] = T.FLOOR; x += Math.sign(tx - x); }
-    while (y !== ty) { grid[y][x] = T.FLOOR; y += Math.sign(ty - y); }
+  // Connect room centres with a main chain plus real branch corridors.
+  // The chain guarantees connectivity; skip-links and upper/lower cross-links
+  // give the player alternate routes around elite rooms instead of one line.
+  const order = [...rooms].sort((a, b) => a.cx - b.cx || a.cy - b.cy);
+  const medianY = [...rooms].sort((a, b) => a.cy - b.cy)[Math.floor(rooms.length / 2)].cy;
+  order.forEach((room, i) => { room.idx = i; room.branch = room.cy <= medianY ? 'upper' : 'lower'; room.links = []; });
+  const linkRooms = (a, b, branchLink = false) => {
+    if (!a || !b || a === b) return;
+    if (!a.links.includes(b.idx)) a.links.push(b.idx);
+    if (!b.links.includes(a.idx)) b.links.push(a.idx);
+    let { cx: x, cy: y } = a; const { cx: tx, cy: ty } = b;
+    // Branch corridors bend the other way, so they read as a fork on the map.
+    if (branchLink) {
+      while (y !== ty) { grid[y][x] = T.FLOOR; y += Math.sign(ty - y); }
+      while (x !== tx) { grid[y][x] = T.FLOOR; x += Math.sign(tx - x); }
+    } else {
+      while (x !== tx) { grid[y][x] = T.FLOOR; x += Math.sign(tx - x); }
+      while (y !== ty) { grid[y][x] = T.FLOOR; y += Math.sign(ty - y); }
+    }
     grid[y][x] = T.FLOOR;
-  }
+  };
+  for (let i = 1; i < order.length; i++) linkRooms(order[i - 1], order[i]);
+  for (let i = 0; i + 2 < order.length; i += 2) linkRooms(order[i], order[i + 2], true);
+  for (let i = 1; i + 3 < order.length; i += 3) linkRooms(order[i], order[i + 3], true);
   const start = order[0], far = order[order.length - 1];
   grid[far.cy][far.cx] = T.STAIRS;
   // Route nodes + memory themes: a shuffled deck so every floor offers
@@ -443,7 +459,7 @@ function enemyTurn(state) {
       }
       if (best) { e.x = best[0]; e.y = best[1]; }
     }
-    if (p.hp <= 0) { p.hp = 0; state.over = true; state.deaths++; log(state, `You died on floor ${state.floor} with ${p.gold} gold and ${p.kills} kills. Press R to try again.`); return; }
+    if (p.hp <= 0) { p.hp = 0; state.over = true; state.deaths++; log(state, `You died on floor ${state.floor} with ${p.gold} gold and ${p.kills} kills. 团团会把你勾回本层入口。`); return; }
   }
 }
 
@@ -676,7 +692,7 @@ export function act(state, action) {
     if (state.grid[p.y][p.x] === T.TRAP) {
       const dealt = 3 + state.floor; p.hp -= dealt; state.grid[p.y][p.x] = T.FLOOR;
       log(state, `翻滚压中尖刺陷阱！你受到 ${dealt} 点伤害。`);
-      if (p.hp <= 0) { p.hp = 0; state.over = true; state.deaths++; log(state, 'The trap claims you. Press R to try again.'); computeFOV(state); return true; }
+      if (p.hp <= 0) { p.hp = 0; state.over = true; state.deaths++; log(state, 'The trap claims you. 团团会把你勾回本层入口。'); computeFOV(state); return true; }
     }
     pickup(state); afterPlayerAction(state); return true;
   }
@@ -766,7 +782,7 @@ export function act(state, action) {
       const dealt = 3 + state.floor; p.hp -= dealt;
       log(state, `A spike trap! You take ${dealt} damage.`);
       state.grid[ny][nx] = T.FLOOR;
-      if (p.hp <= 0) { p.hp = 0; state.over = true; state.deaths++; log(state, 'The trap claims you. Press R to try again.'); computeFOV(state); return true; }
+      if (p.hp <= 0) { p.hp = 0; state.over = true; state.deaths++; log(state, 'The trap claims you. 团团会把你勾回本层入口。'); computeFOV(state); return true; }
     }
     pickup(state);
     if (state.grid[ny][nx] === T.STAIRS) log(state, 'Stairs down. Press > (Shift+.) or the Descend button.');
