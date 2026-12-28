@@ -8,10 +8,13 @@ on death); every run is reproducible from its seed.
 ## Play
 Open `reference/index.html` via any static server (ES modules need http):
 `cd reference && python3 -m http.server 8000` then visit http://localhost:8000
-Controls: WASD/arrows move & bump-attack, Q potion, > descend, . wait,
+Controls: tap/click the map — floor walks there, monster walks up and
+attacks, chest walks up and opens, wall/dark walks to the explored edge;
+WASD/arrows also move & bump-attack, Q potion, > descend, . wait,
 Space dodge-roll, F open chest, G draw card, 1/2/3 job skills, R restart.
-Opening job-confirmation page, Tuantuan guide with 100 fourth-wall lines,
-minimap and touch pad included.
+An objective bar above the map always names the next goal (fight, chest,
+stairs, or nearest unexplored edge) with a paw marker and a go-to button;
+the phone D-pad is hidden because tap-to-move replaces it.
 
 ## Runtime environment
 Node >=18 (tests, via package.json type=module) and any modern browser

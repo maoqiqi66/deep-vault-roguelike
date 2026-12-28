@@ -1,6 +1,6 @@
 import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState } from './core.js';
 import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif, jobSpritesReady, onJobSpritesReady } from './sprites.js';
-const BUILD = 'v2026.12.28-2140'; // visible build tag: if this is not on the start screen, it is a cached old page
+const BUILD = 'v2026.12.28-2150'; // visible build tag: if this is not on the start screen, it is a cached old page
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
@@ -62,6 +62,16 @@ new MutationObserver(syncScreenOpen).observe(overlay, { attributes: true, attrib
 new MutationObserver(syncScreenOpen).observe($('cardmodal'), { attributes: true, attributeFilter: ['hidden'] });
 let state, facing = 1, anim = null, particles = [], floaters = [], ash = [], shake = 0, pathQueue = [], projectiles = [], afterimages = [], confirmed = false, guideTimer = 0;
 let hitFx = [], fxRings = [], playerHitAt = 0, lunge = null;
+let pathTarget = null, pathTrail = [], pathPurpose = null, pendingTapAction = null, pathStepsTaken = 0;
+let currentObjective = null, guideFlashText = '', guideFlashUntil = 0;
+let tutorialDone = { move:false, fight:false, loot:false, stairs:false };
+try { tutorialDone = { ...tutorialDone, ...JSON.parse(localStorage.getItem('deepvault-tutorial') || '{}') }; } catch {}
+function markTutorial(key) {
+  if (tutorialDone[key]) return;
+  tutorialDone[key] = true;
+  try { localStorage.setItem('deepvault-tutorial', JSON.stringify(tutorialDone)); } catch {}
+}
+function clearPath() { pathQueue = []; pathTrail = []; pathTarget = null; pathPurpose = null; pendingTapAction = null; pathStepsTaken = 0; }
 const ENEMY_CN = { rat:'洞穴老鼠怪', goblin:'哥布林怪', skeleton:'骷髅怪', archer:'暗弓手怪',
   orc:'兽人怪', wraith:'幽灵怪', boss:'守卫Boss', cerberus:'地狱三头犬', demon:'恶魔管家', tuantuan:'团团' };
 let chaseWarnedFloor = 0;
@@ -89,6 +99,7 @@ function guideSay(catIdx, forceText) {
   state.guideLine = text;
   const bubble = $('guidebubble'); if (bubble) bubble.textContent = '团团：「' + text + '」';
   const meta = $('guidemeta'); if (meta) meta.textContent = `第四面墙已触发 ${state.guideUsed.size}/100 句 · 每句只说一次`;
+  if (forceText) { guideFlashText = text; guideFlashUntil = Date.now() + 6500; }
   sfx(Math.random()<0.35 ? 'meow' : 'guide');
 }
 function guideCheck(before) {
@@ -187,6 +198,10 @@ function doAct(a, btn) {
   const consumed = act(state, a);
   if (a.type === 'move' && a.dx) facing = a.dx;
   if (consumed) {
+    if (a.type === 'move') markTutorial('move');
+    if (state.player.kills > before.kills) markTutorial('fight');
+    if (a.type === 'openChest' || a.type === 'draw') markTutorial('loot');
+    if (state.floor > before.floor) markTutorial('stairs');
     anim = { t0: performance.now(), dur: 105, from: before.pos };
     if (a.type === 'move' && state.player.hp >= before.hp) sfx('step');
     feedback(before); guideCheck(before);
@@ -358,7 +373,7 @@ function renderHud() {
   if (boss) { $('bossfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
     $('bossbar').firstChild.textContent = '👑 ' + boss.name + ' '; }
   if (sigChanged('route', state.floor + '|' + state.currentRoom + '|' + state.visitedRooms.length + '|' + state.memory.length)) renderRoute();
-  drawMinimap(); drawGuideCat(); updateActionButtons();
+  drawMinimap(); drawGuideCat(); updateActionButtons(); updateTutorial();
   if (sigChanged('log', state.log.length + '|' + (state.log[state.log.length - 1] || ''))) {
     logEl.innerHTML = state.log.slice(-14).map(m => `<div>${m}</div>`).join('');
     logEl.scrollTop = logEl.scrollHeight;
@@ -583,6 +598,23 @@ function draw(now) {
   const PS = TS * 1.4;
   for (const a of afterimages) drawSprite(ctx, p.job.id, a.x*TS + TS/2 - PS/2, a.y*TS + TS - PS, PS, facing<0, .35 * (1 - (now - a.t0) / 260));
   drawSprite(ctx, p.job.id, ppx + TS/2 - PS/2, ppy + TS - PS + breathe * .4, PS, facing < 0, 1, now - playerHitAt < 140);
+  // Tap-to-move feedback: dotted route + pulsing destination, and a paw
+  // marker on the current objective so exploration never feels aimless.
+  if (pathTrail.length) {
+    ctx.fillStyle = 'rgba(103,232,249,.9)';
+    for (const [tx2, ty2] of pathTrail) { ctx.beginPath();
+      ctx.arc(tx2 * TS + TS / 2, ty2 * TS + TS / 2, 4.5, 0, 7); ctx.fill(); }
+  }
+  const marker = pathTarget || (currentObjective && currentObjective.x != null ? currentObjective : null);
+  if (marker && confirmed && !state.over) {
+    const mx = Math.max(camX + .35, Math.min(camX + VIEW_W - .35, marker.x + .5)) * TS;
+    const my = Math.max(camY + .35, Math.min(camY + VIEW_H - .35, marker.y + .5)) * TS;
+    const pulse = 1 + Math.sin(now / 240) * .16;
+    ctx.strokeStyle = pathTarget ? '#67e8f9' : '#f0c75e'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(mx, my, TS * .42 * pulse, 0, 7); ctx.stroke();
+    ctx.font = `${TS * .52}px monospace`; ctx.textAlign = 'center';
+    ctx.fillText(pathTarget ? '◎' : '🐾', mx, my - TS * .48 - Math.abs(Math.sin(now / 300)) * 5);
+  }
   projectiles = projectiles.filter(pr => pr.t < 1);
   for (const pr of projectiles) { pr.t += .09 * dt;
     const px = (pr.x0 + (pr.x1 - pr.x0) * pr.t) * TS + TS / 2;
@@ -620,9 +652,24 @@ function draw(now) {
   ctx.globalAlpha = 1;
   ctx.restore();
   if (pathQueue.length && t >= 1 && !state.over) {
-    const step = pathQueue.shift();
-    if (state.enemies.some(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 1)) pathQueue = [];
-    else doAct({ type: 'move', dx: step[0], dy: step[1] });
+    const nextTile = pathTrail[0];
+    const blocker = nextTile && state.enemies.find(e => e.x === nextTile[0] && e.y === nextTile[1]);
+    const adjacentFoe = state.enemies.find(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 1);
+    if (blocker || (adjacentFoe && pathPurpose !== 'fight' && pathStepsTaken > 0)) {
+      const foe = blocker || adjacentFoe;
+      clearPath();
+      guideSay(null, `停一下，${ENEMY_CN[foe.bossType || foe.kind] || foe.name}贴过来了。点它就能打，别让它一直跟着你。`);
+      renderHud();
+    } else {
+      const step = pathQueue.shift(); pathTrail.shift(); pathStepsTaken++;
+      doAct({ type: 'move', dx: step[0], dy: step[1] });
+      if (!pathQueue.length) {
+        const pending = pendingTapAction; clearPath();
+        if (pending === 'attack') attackNearest();
+        else if (pending === 'chest') doAct({ type: 'openChest' }, $('chest'));
+        else renderHud();
+      }
+    }
   }
   if (isBusy(now)) queueDraw();
   else if (!idleTimer && !modalOpen()) idleTimer = setTimeout(() => { idleTimer = 0; queueDraw(); }, 500);
@@ -710,6 +757,7 @@ function drawCard() {
 }
 function attackNearest() {
   if (!confirmed || state.over) return;
+  clearPath();
   const p = state.player;
   const foe = state.enemies.filter(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) === 1)
     .sort((a, b) => a.hp - b.hp)[0];
@@ -764,7 +812,7 @@ function resumeSave(save) {
   enterFloor(state, save.floor);
   state.memory = save.memory || [];
   state.player.hp = Math.min(sp.hp, state.player.maxHp);
-  particles = []; floaters = []; pathQueue = []; anim = null; afterimages = []; deathCounted = false;
+  particles = []; floaters = []; clearPath(); anim = null; afterimages = []; deathCounted = false;
   hudSig = {}; minimapKey = ''; minimapShownKey = ''; chaseWarnedFloor = 0; prevTotals = null;
   confirmed = true; overlay.hidden = true; overlayCard.className = '';
   renderHud();
@@ -862,11 +910,11 @@ function showJobConfirm() {
   drawJobPortrait($('jobportrait'), j.id);
   document.querySelectorAll('#overlay-card [data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
   $('jobconfirm').onclick = () => { confirmed = true; overlay.hidden = true; overlayCard.className=''; saveGame();
-    guideSay(null, '好，勇者。点地图或按方向键走动，撞上去就能打怪。身后跟过来的是怪，它每回合朝你走一格，别让它贴脸。宝箱记得开，卡记得抽。'); renderHud(); };
+    guideSay(null, '好，勇者。手机不用方向键：直接点地图上的地面走路，点怪打怪，点宝箱开箱。地图上方金色条会一直告诉你下一步去哪。'); renderHud(); };
 }
 function newRun(seed) {
   state = createGame(seed); seedInput.value = seed;
-  particles = []; floaters = []; pathQueue = []; anim = null; facing = 1; confirmed = false; afterimages = []; deathCounted = false;
+  particles = []; floaters = []; clearPath(); anim = null; facing = 1; confirmed = false; afterimages = []; deathCounted = false;
   hudSig = {}; minimapKey = ''; minimapShownKey = ''; chaseWarnedFloor = 0; prevTotals = null;
   renderHud(); showStartScreen();
 }
@@ -881,7 +929,7 @@ const KEYS = { ArrowUp:[0,-1], w:[0,-1], ArrowDown:[0,1], s:[0,1], ArrowLeft:[-1
 addEventListener('keydown', e => {
   if (e.target === seedInput) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (KEYS[k]) { e.preventDefault(); pathQueue = []; doAct({ type: 'move', dx: KEYS[k][0], dy: KEYS[k][1] }); }
+  if (KEYS[k]) { e.preventDefault(); clearPath(); doAct({ type: 'move', dx: KEYS[k][0], dy: KEYS[k][1] }); }
   else if (k === 'q') doAct({ type: 'potion' });
   else if (k === '.') doAct({ type: 'wait' });
   else if (e.key === '>') doAct({ type: 'descend' });
@@ -907,30 +955,27 @@ $('mute').onclick = e => { setMuted(!isMuted()); e.target.textContent = isMuted(
 document.querySelectorAll('#pad button').forEach(b => {
   const [dx, dy] = b.dataset.d.split(',').map(Number);
   let timer = null;
-  const start = e => { e.preventDefault(); doAct({ type: 'move', dx, dy });
+  const start = e => { e.preventDefault(); clearPath(); doAct({ type: 'move', dx, dy });
     timer = setInterval(() => doAct({ type: 'move', dx, dy }), 170); };
   const stop = () => clearInterval(timer);
   b.addEventListener('pointerdown', start);
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
 });
 
-// Tap a lit/explored tile to pathfind (presentation BFS; core rules still apply per step).
-cv.addEventListener('pointerdown', e => {
-  if (state.over || !confirmed) return;
-  const r = cv.getBoundingClientRect();
-  const tx = Math.floor(camX + (e.clientX - r.left) / r.width * VIEW_W), ty = Math.floor(camY + (e.clientY - r.top) / r.height * VIEW_H);
-  if (tx < 0 || ty < 0 || tx >= W || ty >= H || state.grid[ty][tx] === T.WALL) return;
-  if (!state.explored.has(tx + ',' + ty)) return;
-  const chest = state.items.find(it => it.type==='chest' && it.x===tx && it.y===ty);
-  if (chest && Math.abs(tx-state.player.x)+Math.abs(ty-state.player.y) <= 1) { doAct({type:'openChest'}); return; }
-  const foe = state.enemies.find(en => en.x === tx && en.y === ty);
-  if (foe && Math.abs(tx - state.player.x) + Math.abs(ty - state.player.y) === 1) {
-    doAct({ type: 'move', dx: tx - state.player.x, dy: ty - state.player.y }); return;
-  }
-  const prev = new Map([[state.player.x + ',' + state.player.y, null]]), q = [[state.player.x, state.player.y]];
+// ---- Tap-to-move + objective guide (Xiaomao: D-pad unusable on phone,
+// exploration felt aimless). Tapping anywhere on the map does something
+// visible: floor = walk there, monster = walk up and hit it, chest =
+// walk up and open it, wall/dark = walk to the nearest explored edge.
+function bfsPath(isGoal) {
+  const p = state.player, start = p.x + ',' + p.y;
+  const prev = new Map([[start, null]]), q = [[p.x, p.y]];
   for (let qi = 0; qi < q.length; qi++) {
     const [x, y] = q[qi];
-    if (x === tx && y === ty) break;
+    if (!(x === p.x && y === p.y) && isGoal(x, y)) {
+      const coords = []; let cur = [x, y];
+      while (prev.get(cur[0] + ',' + cur[1])) { coords.unshift(cur); cur = prev.get(cur[0] + ',' + cur[1]); }
+      return coords;
+    }
     for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
       if (nx < 0 || ny < 0 || nx >= W || ny >= H || prev.has(k)) continue;
@@ -939,11 +984,160 @@ cv.addEventListener('pointerdown', e => {
       prev.set(k, [x, y]); q.push([nx, ny]);
     }
   }
-  if (!prev.has(tx + ',' + ty)) return;
-  const steps = []; let cur = [tx, ty];
-  while (prev.get(cur[0] + ',' + cur[1])) { const pr = prev.get(cur[0] + ',' + cur[1]);
-    steps.unshift([cur[0] - pr[0], cur[1] - pr[1]]); cur = pr; }
-  pathQueue = steps.slice(0, 24);
+  return null;
+}
+const pathTo = (tx, ty) => (tx === state.player.x && ty === state.player.y) ? [] : bfsPath((x, y) => x === tx && y === ty);
+const pathAdjacentTo = (tx, ty) =>
+  Math.abs(tx - state.player.x) + Math.abs(ty - state.player.y) <= 1 ? []
+  : bfsPath((x, y) => Math.abs(x - tx) + Math.abs(y - ty) === 1);
+function setPath(coords, purpose, target, pending = null) {
+  clearPath();
+  if (!coords || !coords.length) return false;
+  pathTrail = coords.slice();
+  pathQueue = coords.map(([x, y], i) => {
+    const [px, py] = i ? coords[i - 1] : [state.player.x, state.player.y];
+    return [x - px, y - py];
+  }).slice(0, 40);
+  pathTrail = pathTrail.slice(0, 40);
+  pathPurpose = purpose; pathTarget = target; pendingTapAction = pending; pathStepsTaken = 0;
+  queueDraw(); renderHud();
+  return true;
+}
+function tapFeedback(text) {
+  sfx('denied'); guideSay(null, text); renderHud();
+}
+function goToTile(tx, ty) {
+  if (state.over || !confirmed) return;
+  const p = state.player;
+  if (tx === p.x && ty === p.y) { clearPath(); guideSay(null, '停下啦。点一块地面我就走过去，点怪打怪，点宝箱开箱。'); renderHud(); return; }
+  const foe = state.enemies.find(en => en.x === tx && en.y === ty);
+  if (foe) {
+    if (Math.abs(tx - p.x) + Math.abs(ty - p.y) === 1) { clearPath(); facing = Math.sign(tx - p.x) || facing;
+      doAct({ type: 'move', dx: tx - p.x, dy: ty - p.y }); return; }
+    const coords = pathAdjacentTo(tx, ty);
+    if (coords && setPath(coords, 'fight', { x: tx, y: ty }, 'attack')) {
+      guideSay(null, `去打${ENEMY_CN[foe.bossType || foe.kind] || foe.name}，走到旁边自动出手。`); renderHud(); }
+    else tapFeedback('这只怪现在走不过去，先点一块能走的地面绕一下。');
+    return;
+  }
+  const chest = state.items.find(it => it.type === 'chest' && it.x === tx && it.y === ty);
+  if (chest) {
+    if (Math.abs(tx - p.x) + Math.abs(ty - p.y) <= 1) { clearPath(); doAct({ type: 'openChest' }, $('chest')); return; }
+    const coords = pathAdjacentTo(tx, ty);
+    if (coords && setPath(coords, 'loot', { x: tx, y: ty }, 'chest')) {
+      guideSay(null, '去开宝箱，走到旁边自动打开。'); renderHud(); }
+    else tapFeedback('宝箱那边现在走不过去，先探索别的方向。');
+    return;
+  }
+  if (state.explored.has(tx + ',' + ty) && state.grid[ty][tx] !== T.WALL) {
+    const coords = pathTo(tx, ty);
+    if (coords && setPath(coords, state.grid[ty][tx] === T.STAIRS ? 'stairs' : 'move', { x: tx, y: ty })) return;
+    tapFeedback('这块地面现在走不过去，可能被怪或墙挡住了，换一块点。');
+    return;
+  }
+  // Wall or unexplored dark: walk to the explored edge nearest the tap.
+  let best = null;
+  for (const k of state.explored) {
+    const [x, y] = k.split(',').map(Number);
+    if (state.grid[y][x] === T.WALL || state.enemies.some(en => en.x === x && en.y === y)) continue;
+    const d = Math.abs(x - tx) + Math.abs(y - ty);
+    if (!best || d < best.d) best = { x, y, d };
+  }
+  const coords = best && pathTo(best.x, best.y);
+  if (coords && coords.length && setPath(coords, 'explore', { x: tx, y: ty })) {
+    guideSay(null, '那边还没探索，我先带你走到边缘，亮起来的地方再点就能继续走。'); renderHud();
+  } else if (best && best.x === p.x && best.y === p.y) {
+    tapFeedback('你已经站在探索边缘啦，点旁边亮起来的地面继续走。');
+  } else tapFeedback('那边过不去，点一块亮着的地面试试。');
+}
+function computeObjective() {
+  const p = state.player;
+  if (!confirmed || state.over) return null;
+  const foe = state.enemies.filter(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) === 1)
+    .sort((a, b) => a.hp - b.hp)[0];
+  if (foe) return { kind:'fight', x:foe.x, y:foe.y, goal:'⚔️ 点我打它',
+    title:`点旁边的${ENEMY_CN[foe.bossType || foe.kind] || foe.name}攻击`,
+    text:'怪已经贴脸了：直接点它，或者点下面红色攻击按钮。别只顾着跑，它每回合都会追你。' };
+  const chestNear = state.items.find(it => it.type === 'chest' &&
+    Math.abs(it.x - p.x) + Math.abs(it.y - p.y) <= 1);
+  if (chestNear) return { kind:'loot', x:chestNear.x, y:chestNear.y, goal:'🎁 点我开宝箱',
+    title:'点宝箱打开它', text:'宝箱就在旁边，点它就能开，碎片和好东西都在里面。' };
+  if (state.grid[p.y][p.x] === T.STAIRS) return { kind:'stairs', x:p.x, y:p.y, goal:'⬇ 点我下楼',
+    title:'你站在楼梯上', text:'准备好就点「下楼」，会去下一层并自动存档；没探索完也可以先逛逛。' };
+  const chest = state.items.filter(it => it.type === 'chest' && state.explored.has(it.x + ',' + it.y))
+    .map(it => ({ it, coords: pathAdjacentTo(it.x, it.y) }))
+    .filter(o => o.coords).sort((a, b) => a.coords.length - b.coords.length)[0];
+  if (chest) return { kind:'loot', x:chest.it.x, y:chest.it.y, goal:'🎁 带我去宝箱',
+    title:'先去开已发现的宝箱', text:'金色爪印标着宝箱，点宝箱或点右边按钮，角色会自动走过去打开。' };
+  let stairs = null;
+  for (const k of state.explored) { const [x, y] = k.split(',').map(Number);
+    if (state.grid[y][x] === T.STAIRS) { stairs = { x, y }; break; } }
+  if (stairs && pathTo(stairs.x, stairs.y)) return { kind:'stairs', x:stairs.x, y:stairs.y, goal:'✨ 带我去楼梯',
+    title:'楼梯找到了', text:'金色爪印是下楼口。想继续搜刮就点别处，想下楼点楼梯或右边按钮。' };
+  // Nearest exploration frontier: explored tile touching unexplored floor.
+  let frontier = null;
+  for (const k of state.explored) {
+    const [x, y] = k.split(',').map(Number);
+    if (state.grid[y][x] === T.WALL) continue;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      if (!state.explored.has(nx + ',' + ny) && state.grid[ny][nx] !== T.WALL) {
+        const coords = pathTo(x, y);
+        if (coords && (!frontier || coords.length < frontier.coords.length))
+          frontier = { x, y, fx:nx, fy:ny, coords };
+      }
+    }
+  }
+  const drawReady = actionState(state).draw.enabled;
+  if (frontier) return { kind:'explore', x:frontier.fx, y:frontier.fy, destX:frontier.x, destY:frontier.y,
+    goal:'🐾 带我去探索',
+    title: drawReady && !tutorialDone.loot ? '碎片够了，也别忘了抽卡' : '往没探索的地方走',
+    text: (drawReady && !tutorialDone.loot
+      ? '你有10碎片了，往下翻点金色「抽卡」能变强；'
+      : '这片区域探索完了别发懵：') +
+      '金色爪印是最近的未探索边缘，点右边按钮我带你过去，路上点任意地面也能改方向。' };
+  return { kind:'explore', x:p.x, y:p.y, goal:'🐾 继续探索',
+    title:'点地图继续探索', text:'点任意亮着的地面走路，点怪打怪，点宝箱开箱；找金色楼梯下楼。' };
+}
+function updateTutorial() {
+  const bar = $('tutorial'); if (!bar) return;
+  currentObjective = computeObjective();
+  const steps = [['move','① 点地走'],['fight','② 点怪打'],['loot','③ 开箱/抽卡'],['stairs','④ 找楼梯下楼']];
+  const nowIdx = steps.findIndex(([k]) => !tutorialDone[k]);
+  setText($('tut-step'), nowIdx < 0 ? '🐾 当前目标' : `🐾 新手第${nowIdx + 1}步`);
+  const obj = currentObjective;
+  setText($('tut-title'), !tutorialDone.move && (!obj || obj.kind !== 'fight') ? '直接点地图走路' : obj ? obj.title : '直接点地图走路');
+  setText($('tut-text'), Date.now() < guideFlashUntil ? guideFlashText
+    : obj ? obj.text : '不用方向键：点地面走路，点怪打怪，点宝箱开箱。');
+  setText($('tut-goal'), pathTarget ? '◎ 正在去目标…点地图可改' : obj ? obj.goal : '🐾 带我去目标');
+  document.querySelectorAll('#tut-steps [data-tut]').forEach((el, i) => {
+    el.classList.toggle('done', !!tutorialDone[steps[i][0]]);
+    el.classList.toggle('now', i === nowIdx);
+  });
+}
+$('tut-goal').onclick = () => {
+  const obj = currentObjective || computeObjective();
+  if (!obj) return;
+  if (obj.kind === 'stairs' && state.grid[state.player.y][state.player.x] === T.STAIRS)
+    return doAct({ type: 'descend' }, $('descend'));
+  if (obj.destX != null) {
+    const coords = pathTo(obj.destX, obj.destY);
+    if (coords && coords.length && setPath(coords, 'explore', { x: obj.x, y: obj.y })) {
+      guideSay(null, '跟我走，去最近的未探索边缘。路上想改方向，点别处就行。'); renderHud(); return;
+    }
+    guideSay(null, '你已经在边缘啦，点旁边亮起来的地面继续探索。'); renderHud(); return;
+  }
+  goToTile(obj.x, obj.y);
+};
+cv.addEventListener('pointerdown', e => {
+  if (state.over || !confirmed) return;
+  e.preventDefault();
+  const r = cv.getBoundingClientRect();
+  const tx = Math.floor(camX + (e.clientX - r.left) / r.width * VIEW_W);
+  const ty = Math.floor(camY + (e.clientY - r.top) / r.height * VIEW_H);
+  if (tx < 0 || ty < 0 || tx >= W || ty >= H) return;
+  goToTile(tx, ty);
 });
 
 newRun(20261228);

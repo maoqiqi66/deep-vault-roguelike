@@ -17,3 +17,10 @@ last 5-18 turns and land real damage through stacked defence (no more
 1-damage boss). Full-run check seed 7 (MAX_FLOOR=30) wins on floor 30.
 No idle farming: free draw/luck are once per floor and draws cap at
 3 per floor, so waiting no longer makes the hero stronger.
+
+## Tap-to-move check (2026-12-28, build 2150)
+Headless Chromium at 412x915 touch viewport: start -> job draw -> confirm
+shows the objective bar above the map (D-pad display:none); tapping the
+map walked 4 turns to the explored edge; the go-to button explored until
+a rat closed in, then relabelled to attack and landed a hit. Zero page
+errors. Screenshot: review/fix2150-tutorial-mobile.png.

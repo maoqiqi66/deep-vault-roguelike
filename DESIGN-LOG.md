@@ -52,3 +52,12 @@ card-reveal modal, settlement overlay. 51 tests pass.
   cat7/cat9 guide lines wired, 8/8 memory awakening, waking-up ending,
   route panel renamed to preview, generator guarantees 18 rooms.
   94 tests pass; balance bot in tests/balance.mjs.
+
+- v6 tap-to-move + objective guide (playtester feedback: phone D-pad was
+  unusable because it sits below the map, and finished areas gave no
+  direction): D-pad hidden on phones; tapping floor/monster/chest/wall
+  or darkness always produces visible movement or an explanation, with
+  dotted route + destination ring; objective bar in-flow above the map
+  (no fixed overlay) tracks a 4-step tutorial and always points at the
+  next goal — adjacent monster, chest, stairs, or nearest exploration
+  frontier — with paw marker and one-tap go-to button.

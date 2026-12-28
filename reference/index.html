@@ -9,7 +9,12 @@
 <div id="bossbar" hidden><span>👑 VAULT WARDEN</span><div class="bar"><i id="bossfill"></i></div></div>
 <main id="layout">
   <section id="stage">
-    <canvas id="game" width="1152" height="768"></canvas>
+    <div id="tutorial" aria-live="polite">
+      <div class="tut-copy"><span id="tut-step">🐾 新手第1步</span><b id="tut-title">直接点地图走路</b><span id="tut-text">不用方向键：点任意亮着的地面，角色会自己走过去；点怪会走过去打，点宝箱会走过去开。</span></div>
+      <button type="button" id="tut-goal">🐾 带我去目标</button>
+      <div class="tut-steps" id="tut-steps"><span data-tut="move">① 点地走</span><span data-tut="fight">② 点怪打</span><span data-tut="loot">③ 开箱/抽卡</span><span data-tut="stairs">④ 找楼梯下楼</span></div>
+    </div>
+    <canvas id="game" width="1152" height="768" aria-label="游戏地图：点地面移动，点怪物攻击，点宝箱开启"></canvas>
   </section>
   <aside id="side">
     <div class="panel" id="guidepanel"><h2>🐱 团团 · 新手向导（？）</h2><div id="guide"><canvas id="guidecat" width="72" height="72"></canvas><div id="guidebubble">团团蹲在入口边，假装没在看你。</div></div><div id="guidemeta"></div></div>
@@ -43,6 +48,6 @@
   <span></span><button data-d="0,-1" aria-label="up">▲</button><span></span>
   <button data-d="-1,0" aria-label="left">◀</button><button data-d="0,1" aria-label="down">▼</button><button data-d="1,0" aria-label="right">▶</button>
 </div>
-<p class="help">Move / bump-attack: WASD, arrows, hold pad, or tap a lit tile to pathfind · Q potion · &gt; descend · . wait · 1/2/3 job skills · G draw card · Space dodge · F open chest · R restart same seed. Dim tiles are remembered; only torch-lit tiles are visible now.</p>
+<p class="help">手机直接点地图：点地面自动走、点怪自动靠近攻击、点宝箱自动靠近开启；电脑也可用 WASD/方向键 · Q potion · &gt; descend · . wait · 1/2/3 job skills · G draw card · Space dodge · F open chest · R restart same seed. Dim tiles are remembered; only torch-lit tiles are visible now.</p>
 <script type="module" src="main.js"></script>
 </body></html>
