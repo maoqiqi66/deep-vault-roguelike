@@ -8,7 +8,7 @@ Setup: serve reference/ over http, open index.html. Default seed 20261228.
 6. Descent & scaling (15): > on stairs descends; enemy count/strength rises per floor; traps (^) damage once (including dodge-roll landings); bosses every 5 floors (Cerberus 10, Demon Butler 20, Tuantuan 30); every floor has 18 route rooms.
 7. Win condition (10): killing floor-30 Tuantuan shows the waking-up ending;
    8/8 memory fragments trigger the awakening bonus; death deletes the save.
-8. Determinism/tests (10): `node tests/test.mjs` prints 94 passed, exit 0;
+8. Determinism/tests (10): `node tests/test.mjs` prints 102 passed, exit 0;
    `node tests/balance.mjs` shows no farming collapse (max 3 draws/floor,
    boss hits land for real damage through stacked defence).
 Pass bar: >=80 with no zero in items 1,2,4,8.

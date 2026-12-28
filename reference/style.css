@@ -383,3 +383,26 @@ body.scrolling .panel,body.scrolling button,body.scrolling canvas{box-shadow:inh
 #floorintro-ok{width:100%;margin-top:7px;background:#67e8f9;color:#0b2230;border-color:#a5f3fc;
  font-weight:900;padding:11px;border-radius:11px;font-size:15px}
 @media(max-width:760px){#floorintro{font-size:13.5px;padding:9px 10px}}
+
+/* --- 2305: job-confirm blank boxes (owner 22:51 screenshot) + BGM label ---
+   Her phone painted the confirm card borders but dropped the text raster
+   inside the skill boxes (same family as the 2125 blank panels: reused
+   innerHTML subtree + several small canvases + gradients). The confirm
+   screen is now a fresh DOM subtree of plain text nodes: portrait is a
+   plain <img>, skill icons are text badges, no canvas, no gradient,
+   explicit text colour on every line. */
+#overlay-card{background:#17122a}
+.jobconfirm,.jobconfirm p,.jobconfirm .skill,.jobconfirm .statline{color:#f3e9c8}
+.jobconfirm .portrait-img{display:block;margin:0 auto 10px;width:min(192px,72vw);height:auto;aspect-ratio:1;
+ background:#1a1626;border:2px solid #f0c75e;border-radius:18px}
+.jobconfirm .head{text-align:center}
+.jobconfirm .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.jobconfirm .statline{background:#0e0c1a;border:1px solid #342a52;border-radius:10px;
+ padding:8px 11px;font-size:14px;text-align:center}
+.jobconfirm .statline b{color:#ffd166;font-size:17px}
+.jobconfirm .skill{display:block;background:#0e0c1a;border:1px solid #342a52}
+.jobconfirm .skill b{color:#ffd166}
+.jobconfirm .skill .badge{display:inline-block;background:#f0c75e;color:#241a05;font-weight:900;
+ border-radius:99px;padding:1px 9px;margin-right:7px;font-size:12px}
+.jobconfirm .confirmbtn{background:#e9c46a}
+#bgmname{color:#b8ae94;font-size:12.5px}

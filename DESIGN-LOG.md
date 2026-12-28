@@ -75,3 +75,13 @@ card-reveal modal, settlement overlay. 51 tests pass.
   99 tests pass.
 
 - v2026.12.28-2245: job draw truly random -- boot seed and every 开始/重新抽职业 click roll a fresh crypto seed (was fixed seed 20261228, same job every visit); seeded reproducibility kept for explicit seeds/tests. 100 tests pass.
+
+- v2026.12.28-2305: job-confirm blank boxes fixed (owner 22:51 screenshot:
+  skill boxes painted borders without text) -- confirm screen rebuilt as a
+  fresh plain-text DOM subtree, portrait is a plain <img> of the approved
+  C texture, skill icons are text badges, no canvas/gradient/innerHTML
+  reuse. BGM added (owner spec): procedural Web Audio loops per zone
+  (floors 1-10 / 11-20 / 21-30), boss track switches by fight phase
+  (boss HP >66% / 33-66% / <33%: tempo 112/126/142, denser drums/arp);
+  boss bar shows 阶段1/2/3, current BGM labelled next to the mute button,
+  mute gates BGM too. 102 tests pass.

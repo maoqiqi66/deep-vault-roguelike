@@ -108,3 +108,95 @@ export function sfx(name) {
     case 'win': [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.22, 'square', 0.06, 0, i * 0.13)); break;
   }
 }
+
+
+// ---- BGM: procedural Web Audio loops, no audio files ----
+// Owner spec (2026-12-28 22:44): floors 1-10 / 11-20 / 21-30 each get
+// their own BGM; boss floors get a different track, and the boss track
+// changes with the fight phase (boss HP >66% / 33-66% / <33%):
+// faster tempo, denser drums and arpeggio as the boss weakens.
+const BGM_TRACKS = {
+  zone1: { label:'🎵 BGM · 1-10层 · 浅层梦境', bpm:72, wave:'triangle', vol:.030,
+    roots:[45,41,48,43], chord:[0,3,7,12], arp:[0,2,1,3], drums:0, bassEvery:4 },
+  zone2: { label:'🎵 BGM · 11-20层 · 深层回廊', bpm:86, wave:'triangle', vol:.032,
+    roots:[38,34,41,36], chord:[0,3,7,10], arp:[0,1,2,3,2,1], drums:1, bassEvery:2 },
+  zone3: { label:'🎵 BGM · 21-30层 · 意识深渊', bpm:102, wave:'sawtooth', vol:.020,
+    roots:[36,32,39,34], chord:[0,3,6,10], arp:[0,2,3,1,2,3], drums:1, bassEvery:2 },
+  boss1: { label:'🎵 BGM · Boss战 · 阶段1', bpm:112, wave:'sawtooth', vol:.024,
+    roots:[40,40,36,38], chord:[0,3,7,12], arp:[0,1,2,3], drums:1, bassEvery:2 },
+  boss2: { label:'🎵 BGM · Boss战 · 阶段2', bpm:126, wave:'sawtooth', vol:.026,
+    roots:[40,38,36,35], chord:[0,3,6,10], arp:[0,2,1,3,2,3], drums:2, bassEvery:1 },
+  boss3: { label:'🎵 BGM · Boss战 · 阶段3', bpm:142, wave:'square', vol:.020,
+    roots:[38,37,36,34], chord:[0,3,6,9], arp:[3,2,1,0,2,3,1,2], drums:2, bassEvery:1 },
+};
+let bgmDesired = 'zone1', bgmPlaying = '', bgmStep = 0, bgmNextAt = 0, bgmTimer = 0, bgmGain = null;
+export function bgmTrackFor(floor, boss) {
+  if (boss) { const r = boss.hp / Math.max(1, boss.maxHp);
+    return r > 2/3 ? 'boss1' : r > 1/3 ? 'boss2' : 'boss3'; }
+  return floor <= 10 ? 'zone1' : floor <= 20 ? 'zone2' : 'zone3';
+}
+function bgmLabel(id) { return (BGM_TRACKS[id] || BGM_TRACKS.zone1).label; }
+function bgmNote(midi, at, dur, type, vol) {
+  const a = ac; if (!a || !bgmGain) return;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+  g.gain.setValueAtTime(vol, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  o.connect(g).connect(bgmGain); o.start(at); o.stop(at + dur + 0.02);
+}
+function bgmDrum(at, kind) {
+  const a = ac; if (!a || !bgmGain) return;
+  if (kind === 'kick') { const o = a.createOscillator(), g = a.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(120, at);
+    o.frequency.exponentialRampToValueAtTime(45, at + .12);
+    g.gain.setValueAtTime(.10, at); g.gain.exponentialRampToValueAtTime(.0001, at + .14);
+    o.connect(g).connect(bgmGain); o.start(at); o.stop(at + .16); return; }
+  const len = Math.max(1, a.sampleRate * .05), buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = a.createBufferSource(); src.buffer = buf;
+  const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6000;
+  const g = a.createGain(); g.gain.setValueAtTime(kind === 'snare' ? .05 : .022, at);
+  g.gain.exponentialRampToValueAtTime(.0001, at + .06);
+  src.connect(f).connect(g).connect(bgmGain); src.start(at);
+}
+function bgmSchedule() {
+  if (!ac || muted) return;
+  const tr = BGM_TRACKS[bgmPlaying]; if (!tr) return;
+  const stepDur = 60 / tr.bpm / 2; // eighth notes
+  while (bgmNextAt < ac.currentTime + 0.28) {
+    const s = bgmStep, bar = Math.floor(s / 8) % 4, inBar = s % 8;
+    const root = tr.roots[bar];
+    if (inBar % tr.bassEvery === 0) bgmNote(root, bgmNextAt, stepDur * 1.8, 'sine', .055);
+    const arpIdx = tr.arp[s % tr.arp.length];
+    bgmNote(root + 12 + tr.chord[arpIdx % tr.chord.length], bgmNextAt, stepDur * .95, tr.wave, tr.vol);
+    if (inBar === 0) bgmNote(root + 12 + tr.chord[1], bgmNextAt, stepDur * 7, 'triangle', .014);
+    if (tr.drums >= 1) { if (inBar % 4 === 0) bgmDrum(bgmNextAt, 'kick');
+      if (inBar === 4) bgmDrum(bgmNextAt, 'snare'); }
+    if (tr.drums >= 2 && inBar % 2 === 1) bgmDrum(bgmNextAt, 'hat');
+    bgmStep++; bgmNextAt += stepDur;
+  }
+}
+function ensureBgm() {
+  const a = actx(); if (!a) return;
+  if (!bgmGain) { bgmGain = a.createGain(); bgmGain.gain.value = muted ? 0 : 0.9;
+    bgmGain.connect(a.destination); }
+  if (bgmPlaying !== bgmDesired) { bgmPlaying = bgmDesired; bgmStep = 0;
+    bgmNextAt = a.currentTime + 0.06; }
+  if (!bgmTimer) bgmTimer = setInterval(bgmSchedule, 90);
+  bgmSchedule();
+}
+// Called by the UI whenever floor / boss visibility / boss HP changes.
+export function updateBgm(floor, boss) {
+  bgmDesired = bgmTrackFor(floor, boss);
+  const el = typeof document !== 'undefined' && document.getElementById('bgmname');
+  if (el && el.textContent !== bgmLabel(bgmDesired)) el.textContent = bgmLabel(bgmDesired);
+  if (ac && !muted) ensureBgm();
+}
+export function bgmSetMuted(m) { if (bgmGain) bgmGain.gain.value = m ? 0 : 0.9;
+  if (!m) ensureBgm(); }
+if (typeof addEventListener !== 'undefined') {
+  // Browsers only allow audio after a user gesture: first tap/key starts BGM.
+  addEventListener('pointerdown', () => { if (!muted) ensureBgm(); }, { passive: true });
+  addEventListener('keydown', () => { if (!muted) ensureBgm(); });
+}

@@ -2,6 +2,7 @@
 import { createGame, act, computeFOV, hasLOS, openChest, BOSS_TAUNTS, T, W, H, MAX_FLOOR, CARD_POOL, JOBS, totalStats, NODE_TYPES, MEMORY_THEMES, JOB_ATTACKS, SKILL_FX, ENEMY_HIT, actionState, enterFloor, FLOOR_GUIDES, floorGuide, playerDamageTaken, killShards, snipeTarget } from '../reference/core.js';
 import { TUANTUAN_LINES } from '../reference/lines.js';
 import { SKILL_ICON_MOTIFS, skillIconMotif, cardArtMotif } from '../reference/sprites.js';
+import { bgmTrackFor } from '../reference/audio.js';
 
 let pass = 0, fail = 0;
 const ok = (name, cond) => { console.log((cond ? 'PASS' : 'FAIL') + '  ' + name); cond ? pass++ : fail++; };
@@ -381,5 +382,16 @@ ok('every floor 1-30 has a briefing with danger + counter; floor 3 explains no f
   mainSrc.includes('showFloorIntro') && mainSrc.includes('floorintro-btn'));
 ok('boss cutouts are transparent (no badge square) in sprite source',
   spriteSrc.includes('true transparent cutouts'));
+ok('BGM zones 1-10/11-20/21-30 and boss phases by HP',
+  bgmTrackFor(1,null)==='zone1' && bgmTrackFor(10,null)==='zone1' &&
+  bgmTrackFor(11,null)==='zone2' && bgmTrackFor(20,null)==='zone2' &&
+  bgmTrackFor(21,null)==='zone3' && bgmTrackFor(30,null)==='zone3' &&
+  bgmTrackFor(10,{hp:90,maxHp:100})==='boss1' &&
+  bgmTrackFor(20,{hp:50,maxHp:100})==='boss2' &&
+  bgmTrackFor(30,{hp:20,maxHp:100})==='boss3');
+ok('job confirm is fresh plain-text DOM (no canvas skill boxes)',
+  mainSrc.includes('overlayCard.replaceChildren(box)') &&
+  mainSrc.includes("el('img', 'portrait-img')") &&
+  !/showJobConfirm[\s\S]{0,2600}skill-icon-canvas/.test(mainSrc));
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

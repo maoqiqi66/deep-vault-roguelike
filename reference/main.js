@@ -1,8 +1,8 @@
 import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState, floorGuide } from './core.js';
-import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif, jobSpritesReady, onJobSpritesReady } from './sprites.js';
-const BUILD = 'v2026.12.28-2245'; // visible build tag: if this is not on the start screen, it is a cached old page
+import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif, jobSpritesReady, onJobSpritesReady, JOB_SPRITE_DATA } from './sprites.js';
+const BUILD = 'v2026.12.28-2305'; // visible build tag: if this is not on the start screen, it is a cached old page
 import { TUANTUAN_LINES } from './lines.js';
-import { sfx, setMuted, isMuted } from './audio.js';
+import { sfx, setMuted, isMuted, updateBgm, bgmSetMuted } from './audio.js';
 
 // Every fresh run / job draw gets a brand-new seed. The seeded RNG still
 // makes a given seed reproducible (tests, balance bot, shared seeds), but
@@ -409,7 +409,8 @@ function renderHud() {
   const boss = state.enemies.find(e => e.kind === 'boss' && state.visible.has(e.x + ',' + e.y));
   $('bossbar').hidden = !boss;
   if (boss) { $('bossfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
-    $('bossbar').querySelector('span').textContent = `👑 ${boss.name} · ${boss.hp}/${boss.maxHp} `;
+    const bossPhase = boss.hp / boss.maxHp > 2/3 ? 1 : boss.hp / boss.maxHp > 1/3 ? 2 : 3;
+    $('bossbar').querySelector('span').textContent = `👑 ${boss.name} · ${boss.hp}/${boss.maxHp} · 阶段${bossPhase} `;
     const bp = $('bossportrait');
     if (bp && bp.dataset.boss !== (boss.bossType || boss.kind)) {
       bp.dataset.boss = boss.bossType || boss.kind;
@@ -418,6 +419,7 @@ function renderHud() {
     } }
   if (sigChanged('route', state.floor + '|' + state.currentRoom + '|' + state.visitedRooms.join(',') + '|' + state.memory.length)) renderRoute();
   if (confirmed && !state.over && !modalOpen()) showFloorIntro();
+  updateBgm(state.floor, boss || null);
   drawMinimap(); drawGuideCat(); updateActionButtons(); updateTutorial();
   if (sigChanged('log', state.log.length + '|' + (state.log[state.log.length - 1] || ''))) {
     logEl.innerHTML = state.log.slice(-14).map(m => `<div>${m}</div>`).join('');
@@ -973,22 +975,49 @@ onJobSpritesReady(id => {
 function showJobConfirm() {
   const p = state.player, j = p.job;
   const tot = totalStats(state);
-  const stats = [['总攻击',tot.atk,'',30],['总防御',tot.def,'',30],['生命上限',tot.hp,'',120],
-    ['暴击率',tot.crit,'%',75],['闪避率',tot.speed,'%',50],['幸运',tot.luck,'',20]];
+  const stats = [['总攻击',tot.atk],['总防御',tot.def],['生命上限',tot.hp],
+    ['暴击率',tot.crit + '%'],['闪避率',tot.speed + '%'],['幸运',tot.luck]];
+  const proj = { 'night-snack':'旋转面碗','slacker':'甩出去的咸鱼','all-nighter':'抛物线月亮',
+    'big-eater':'旋转饭碗','off-banner':'旋转卡牌','stubborn':'嘴炮气泡','lying-flat':'飞枕头' }[j.id];
   overlay.hidden = false;
   overlayCard.className = 'jobconfirm';
-  overlayCard.innerHTML =
-    `<canvas class="portrait" id="jobportrait" width="192" height="192"></canvas>` +
-    `<span class="tag">你抽到的职业</span><h2>${j.emoji} ${j.name}</h2><p>${j.en} · ${j.desc}</p>` +
-    stats.map(([label,v,suffix,cap])=>`<div class="stat"><span>${label}</span><span class="bar"><i style="width:${Math.max(4,Math.min(100,(label==='幸运' ? v+5 : v)/cap*100))}%"></i></span><b>${v}${suffix}</b></div>`).join('') +
-    `<div class="skill"><b>普攻</b> · 撞向敌人攻击，弹道是${{ 'night-snack':'旋转面碗','slacker':'甩出去的咸鱼','all-nighter':'抛物线月亮','big-eater':'旋转饭碗','off-banner':'旋转卡牌','stubborn':'嘴炮气泡','lying-flat':'飞枕头'}[j.id]}。Space闪避翻滚，F开宝箱。</div>` +
-    j.skills.map((sk,i)=>`<div class="skill"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span><b>技能${i+1} ${sk.name}</b>（${sk.kindLabel} · 冷却${sk.cd}回合）· ${sk.desc}</span></div>`).join('') +
-    `<p>团团蹲在入口边：「看清啦？三十层在下面等你，别一上来就死给我看。」</p>` +
-    `<button type="button" class="confirmbtn" id="jobconfirm">我已知晓，开始冒险</button>`;
-  drawJobPortrait($('jobportrait'), j.id);
-  document.querySelectorAll('#overlay-card [data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
-  $('jobconfirm').onclick = () => { confirmed = true; overlay.hidden = true; overlayCard.className=''; saveGame();
+  // Fresh plain-text subtree (owner 22:51: skill boxes painted blank).
+  // No innerHTML reuse, no small canvases, no gradients: her phone
+  // compositor dropped the text raster of the old reused card. The
+  // portrait is a plain <img> of the same approved C texture.
+  const box = document.createElement('div');
+  const el = (tag, cls, text) => { const n = document.createElement(tag);
+    if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const img = el('img', 'portrait-img'); img.alt = j.name;
+  img.src = JOB_SPRITE_DATA[j.id] || '';
+  box.appendChild(img);
+  const head = el('div', 'head');
+  head.appendChild(el('span', 'tag', '你抽到的职业'));
+  head.appendChild(el('h2', '', `${j.emoji} ${j.name}`));
+  head.appendChild(el('p', '', `${j.en} · ${j.desc}`));
+  box.appendChild(head);
+  const statsBox = el('div', 'stats');
+  for (const [label, v] of stats) { const line = el('div', 'statline');
+    line.appendChild(document.createTextNode(label + ' '));
+    line.appendChild(el('b', '', String(v))); statsBox.appendChild(line); }
+  box.appendChild(statsBox);
+  const atk = el('div', 'skill');
+  atk.appendChild(el('span', 'badge', '普攻'));
+  atk.appendChild(document.createTextNode(`撞向敌人攻击，弹道是${proj}。Space闪避翻滚，F开宝箱。`));
+  box.appendChild(atk);
+  j.skills.forEach((sk, i) => { const line = el('div', 'skill');
+    line.appendChild(el('span', 'badge', `技能${i + 1}`));
+    line.appendChild(el('b', '', sk.name));
+    line.appendChild(document.createTextNode(`（${sk.kindLabel} · 冷却${sk.cd}回合）· ${sk.desc}`));
+    box.appendChild(line); });
+  box.appendChild(el('p', '', '团团蹲在入口边：「看清啦？三十层在下面等你，别一上来就死给我看。」'));
+  const btn = el('button', 'confirmbtn', '我已知晓，开始冒险');
+  btn.type = 'button'; btn.id = 'jobconfirm';
+  btn.onclick = () => { confirmed = true; overlay.hidden = true; overlayCard.className=''; saveGame();
     introShownFor = null; guideSay(null, '好，勇者。手机不用方向键：直接点地图上的地面走路，点怪打怪，点宝箱开箱。地图上方金色条会一直告诉你下一步去哪。'); renderHud(); };
+  box.appendChild(btn);
+  overlayCard.replaceChildren(box);
+  scrollTo(0, 0);
 }
 function newRun(seed) {
   state = createGame(seed); seedInput.value = seed;
@@ -1028,7 +1057,7 @@ $('chest').onclick = e => doAct({ type: 'openChest' }, e.currentTarget);
 $('guidecat').onclick = () => guideSay(1);
 $('floorintro-btn').onclick = () => { introShownFor = null; showFloorIntro(true); $('floorintro').scrollIntoView({ block: 'nearest' }); };
 $('attackbtn').onclick = attackNearest;
-$('mute').onclick = e => { setMuted(!isMuted()); e.target.textContent = isMuted() ? '🔇 Muted' : '🔊 Sound'; };
+$('mute').onclick = e => { setMuted(!isMuted()); bgmSetMuted(isMuted()); e.target.textContent = isMuted() ? '🔇 Muted' : '🔊 Sound/BGM'; };
 
 // Hold-to-move pad (140ms repeat, stops next to enemies via pathQueue guard feel).
 document.querySelectorAll('#pad button').forEach(b => {
