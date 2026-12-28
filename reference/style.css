@@ -159,3 +159,29 @@ canvas{max-width:100%}
  #overlay{padding:10px 8px}
  #overlay-card{max-width:96vw}
 }
+
+/* --- Fix edition: start screen, card modal, cute Tuantuan, fine pixels, no linear loading feel --- */
+*{-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation;transition:transform .18s cubic-bezier(.2,1.4,.4,1),filter .18s ease,box-shadow .18s ease;position:relative;overflow:hidden}
+button:active{transform:translateY(2px) scale(.98)}
+button:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-130%);transition:transform .45s cubic-bezier(.2,.8,.3,1);pointer-events:none}
+button:active:after{transform:translateX(130%)}
+.meter i,#bossfill{transition:width .45s cubic-bezier(.2,.9,.25,1)}
+.gcard.SSR:after,.gcard.UR:after{animation:cardshine 2.8s ease-in-out infinite alternate}
+#cardmodal{z-index:60;align-items:flex-start;overflow-y:auto;padding:16px 10px;background:rgba(5,4,8,.78);backdrop-filter:blur(3px)}
+#cardbox{margin:auto;width:min(560px,94vw);max-height:none;overflow:visible;background:linear-gradient(170deg,#221a3d,#120e20);border:1px solid #5a4a8a;border-radius:20px;padding:18px 14px 20px;box-shadow:0 24px 70px #000c}
+#cardbox .closebtn{width:min(340px,90%);padding:13px;font-size:16px;font-weight:800;background:linear-gradient(#f3d896,#d9ae57);color:#2a1d05;border-color:#f0c75e}
+.startscreen{text-align:center;max-width:560px}
+.startscreen .startcat{width:190px;height:190px;image-rendering:pixelated;background:radial-gradient(circle at 50% 38%,#4a3578,#14111f 74%);border:2px solid #f0c75e;border-radius:24px}
+.startscreen h2{font-size:30px;margin:10px 0 4px;color:#f0c75e;letter-spacing:3px}
+.startscreen p{line-height:1.75;color:#cfc6a8}
+.startscreen .bigbtn{display:block;width:100%;margin:12px 0 8px;padding:16px;font-size:19px;font-weight:900;letter-spacing:2px;background:linear-gradient(#f3d896,#d9ae57);color:#2a1d05;border-color:#f0c75e;border-radius:14px;box-shadow:0 6px 0 #6a4a12,0 14px 34px #f0c75e33}
+.startscreen .subbtn{display:block;width:100%;margin:8px 0;padding:12px;font-size:15px}
+.startscreen .slotcat{width:168px;height:168px;image-rendering:pixelated;background:radial-gradient(circle at 50% 38%,#4a3578,#14111f 74%);border:2px solid #f0c75e;border-radius:20px}
+.startscreen .slotname{font-size:28px;font-weight:900;color:#f0c75e;margin:10px 0 2px;min-height:38px}
+.startscreen .paws{color:#ff8fab;letter-spacing:8px;font-size:15px}
+#guidecat{width:84px;height:84px;flex-basis:84px}
+@media(max-width:640px){.startscreen .startcat{width:158px;height:158px}#cardbox{padding:14px 10px 16px}}
+
+#attackbtn{display:block;width:min(420px,94vw);margin:12px auto 4px;padding:16px;font-size:20px;font-weight:900;letter-spacing:3px;color:#fff7ed;background:linear-gradient(160deg,#e11d48,#7f1d1d);border:2px solid #f0c75e;border-radius:16px;box-shadow:0 6px 0 #450a0a,0 16px 38px rgba(225,29,72,.35)}
+#attackbtn:active{transform:translateY(3px) scale(.98);box-shadow:0 2px 0 #450a0a}

@@ -8,7 +8,7 @@ const TS = 48, VIEW_W = cv.width / TS, VIEW_H = cv.height / TS; let camX = 0, ca
 const $ = id => document.getElementById(id);
 const hud = $('hud'), logEl = $('log'), seedInput = $('seed'), equipEl = $('equip');
 const overlay = $('overlay'), overlayCard = $('overlay-card');
-let state, facing = 1, anim = null, particles = [], floaters = [], shake = 0, pathQueue = [], projectiles = [], afterimages = [], confirmed = false, guideTimer = 0;
+let state, facing = 1, anim = null, particles = [], floaters = [], ash = [], shake = 0, pathQueue = [], projectiles = [], afterimages = [], confirmed = false, guideTimer = 0;
 
 // Floor themes (presentation only): [wallTop, wallFace, floorA, floorB, dim]
 const THEMES = [
@@ -67,7 +67,10 @@ function feedback(before) {
   const p = state.player, newLogs = state.log.slice(before.logLen).join(' ');
   if (p.hp < before.hp) { floater(p.x, p.y, `-${before.hp - p.hp}`, '#ff5c4d'); shake = 5; burst(p.x, p.y, '#ff5c4d', 10); sfx('hurt'); }
   for (const [e, hp] of before.enemies) {
-    if (!state.enemies.includes(e)) { burst(e.x, e.y, '#e06a6a', 20); floater(e.x, e.y, `+${e.xp} XP`, '#f0c75e'); }
+    if (!state.enemies.includes(e)) { burst(e.x, e.y, '#e06a6a', 14); floater(e.x, e.y, `+${e.xp} XP`, '#f0c75e');
+      for (let i = 0; i < 42; i++) ash.push({ x: e.x * TS + 6 + Math.random() * (TS - 12), y: e.y * TS + TS - Math.random() * TS * .7,
+        vx: (Math.random() - .5) * .7, vy: -.35 - Math.random() * .8, life: 1, size: 2 + Math.random() * 4,
+        color: ['#9aa6ba','#6a7288','#4a4238','#c0c8d8'][i % 4] }); }
     else if (e.hp < hp) { floater(e.x, e.y, `-${hp - e.hp}`, '#ffd166'); burst(e.x, e.y, '#ffd166', 7); sfx('hit');
       const ATK_EMOJI = {'night-snack':'🍜','slacker':'🐟','all-nighter':'🌙','big-eater':'🍚','off-banner':'🃏','stubborn':'💬','lying-flat':'🛏️'};
       projectiles.push({x0:state.player.x,y0:state.player.y,x1:e.x,y1:e.y,t:0,emoji:ATK_EMOJI[state.player.job.id]||'⚔️'}); }
@@ -94,6 +97,11 @@ function doAct(a) {
     anim = { t0: performance.now(), dur: 130, from: before.pos };
     if (a.type === 'move' && state.player.hp >= before.hp) sfx('step');
     feedback(before); guideCheck(before);
+    if (state.floor > before.floor) { saveGame(); actionSay('descend'); }
+    else if (state.player.kills > before.kills && Math.random() < 0.45) actionSay('kill');
+    else if (a.type === 'potion') actionSay('potion');
+    const nearChest = state.items.find(it => it.type === 'chest' && Math.abs(it.x - state.player.x) + Math.abs(it.y - state.player.y) <= 2);
+    if (nearChest && state.turn - lastChestHintTurn > 6) { lastChestHintTurn = state.turn; actionSay('chest'); }
   }
   renderHud();
 }
@@ -119,15 +127,15 @@ function renderHud() {
     `🌈 保底 <b>${p.pity}/10</b><span class="meter pity"><i style="width:${p.pity*10}%"></i></span> ` +
     (p.pity>=9 ? `<b style="color:#ff8fab">下一抽必出 SR 或以上！</b>` : `还差 <b>${10-p.pity}</b> 抽必出 SR+`) +
     `<br><span style="color:#8a8068">保底保的是稀有度（SR/SSR/UR），不是技能点：没出SR+时每抽保底+1，出SR+立刻清零；技能点照常按卡面给。</span>` +
-    `<button id="drawbtn">🎰 抽卡 Draw (G) · 10💎</button>` +
+    `<button type="button" id="drawbtn">🎰 抽卡 Draw (G) · 10💎</button>` +
     `<div class="alloc">` +
     [['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 移速/闪避'],['luck','🍀 幸运']]
-      .map(([k, label]) => `<button data-alloc="${k}" ${p.skillPoints ? '' : 'disabled'}>${label} +1${k === 'luck' ? ' (' + p.luck + ')' : ' (' + p.bonus[k] + ')'}</button>`).join('') +
+      .map(([k, label]) => `<button type="button" data-alloc="${k}" ${p.skillPoints ? '' : 'disabled'}>${label} +1${k === 'luck' ? ' (' + p.luck + ')' : ' (' + p.bonus[k] + ')'}</button>`).join('') +
     `</div><span style="color:#8a8068">抽到卡得技能点，点上面自由加点。</span>`;
   $('drawbtn').onclick = drawCard;
   document.querySelectorAll('[data-alloc]').forEach(b => b.onclick = () => { doAct({ type: 'allocate', stat: b.dataset.alloc }); sfx('pickup'); });
   $('skills').innerHTML = p.job.skills.map((sk, i) =>
-    `<button data-skill="${i}" class="skillbtn kind-${sk.kind}" ${p.cooldowns[i] ? 'disabled' : ''} title="${sk.desc}"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1}${p.cooldowns[i] ? ' · 冷却' + p.cooldowns[i] : ' · 就绪'}</small></span></button>`).join('');
+    `<button type="button" data-skill="${i}" class="skillbtn kind-${sk.kind}" ${p.cooldowns[i] ? 'disabled' : ''} title="${sk.desc}"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span class="skill-main"><b>${sk.name}</b><small>${sk.kindLabel} · 键${i + 1}${p.cooldowns[i] ? ' · 冷却' + p.cooldowns[i] : ' · 就绪'}</small></span></button>`).join('');
   document.querySelectorAll('[data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
   document.querySelectorAll('[data-skill]').forEach(b => b.onclick = () => useSkill(+b.dataset.skill));
   const boss = state.enemies.find(e => e.kind === 'boss' && state.visible.has(e.x + ',' + e.y));
@@ -138,6 +146,9 @@ function renderHud() {
   logEl.innerHTML = state.log.slice(-14).map(m => `<div>${m}</div>`).join('');
   logEl.scrollTop = logEl.scrollHeight;
   if (state.over) {
+    if (!deathCounted) { deathCounted = true;
+      if (state.won) store.del('deepvault-save');
+      else store.set('deepvault-deaths', String(totalDeaths() + 1)); }
     overlay.hidden = false;
     overlayCard.innerHTML = state.won
       ? `<h2>🏆 YOU WIN!</h2><p>The Vault Warden falls. The treasure is yours.</p>
@@ -204,6 +215,19 @@ function draw(now) {
     ctx.ellipse(it.x * TS + TS / 2, it.y * TS + TS - 3, TS * .3, 3, 0, 0, 7); ctx.fill();
     drawSprite(ctx, it.type, it.x * TS + 2, it.y * TS + 1 + bob, TS - 4);
   }
+
+  // Treasure hint: bouncing "!" over a nearby chest and over the player.
+  const nearChestDraw = state.items.find(it => it.type === 'chest' && state.visible.has(it.x + ',' + it.y) &&
+    Math.abs(it.x - p.x) + Math.abs(it.y - p.y) <= 3);
+  if (nearChestDraw) {
+    const bounce = Math.abs(Math.sin(now / 260)) * 7;
+    ctx.font = `900 ${TS * .8}px monospace`; ctx.textAlign = 'center';
+    for (const [mx, my] of [[nearChestDraw.x, nearChestDraw.y], [p.x, p.y]]) {
+      ctx.fillStyle = 'rgba(20,16,28,.85)';
+      ctx.beginPath(); ctx.arc(mx * TS + TS / 2, my * TS - 8 - bounce, 11, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffd166'; ctx.fillText('!', mx * TS + TS / 2, my * TS - 1 - bounce);
+    }
+  }
   for (const e of state.enemies) {
     if (!state.visible.has(e.x + ',' + e.y)) continue;
     const [ex, ey] = posOf(e, e.x, e.y), big = e.kind === 'boss';
@@ -238,6 +262,9 @@ function draw(now) {
   particles = particles.filter(pt => pt.life > 0);
   for (const pt of particles) { pt.x += pt.vx; pt.y += pt.vy; pt.vy += .07; pt.life -= .035;
     ctx.globalAlpha = Math.max(0, pt.life); ctx.fillStyle = pt.color; ctx.fillRect(pt.x, pt.y, pt.size, pt.size); }
+  ash = ash.filter(a => a.life > 0);
+  for (const a of ash) { a.x += a.vx + Math.sin(now / 300 + a.y) * .25; a.y += a.vy; a.life -= .012;
+    ctx.globalAlpha = Math.max(0, a.life * .85); ctx.fillStyle = a.color; ctx.fillRect(a.x, a.y, a.size, a.size); }
   ctx.globalAlpha = 1;
   floaters = floaters.filter(f => f.life > 0);
   ctx.font = `bold ${TS * .62}px monospace`; ctx.textAlign = 'center';
@@ -300,16 +327,26 @@ function drawCard() {
     `· 保底：${d.guaranteed ? '<span class="gain">这一抽是保底触发，必出SR+，已清零重新累计</span>' : d.pity===0 ? '抽到SR+，保底已清零（0/10）' : `没出SR+，保底 ${d.pityBefore} → <b>${d.pity}/10</b>，还差 <b>${d.pityLeft}</b> 抽必出SR+`}<br>` +
     `<span style="color:#8a8068">保底加的是稀有度下限，不额外加技能点；技能点只看卡面 +${c.points}。</span><br>` +
     `· 团团建议：${d.suggestion}` +
-    `<div class="alloc">${[['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']].map(([k,label])=>`<button data-cardalloc="${k}">${label} +1</button>`).join('')}</div></div>` +
-    `<button onclick="document.getElementById('cardmodal').hidden=true">收下，继续冒险</button>`;
-  $('cardmodal').hidden = false;
-  drawCardArt($('cardart'), c);
+    `<div class="alloc">${[['atk','⚔️ 攻击'],['def','🛡️ 防御'],['hp','❤️ 生命'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']].map(([k,label])=>`<button type="button" data-cardalloc="${k}">${label} +1</button>`).join('')}</div></div>` +
+    `<button type="button" class="closebtn" id="cardclose">收下，继续冒险</button>`;
+  const modal = $('cardmodal'); modal.hidden = false; modal.scrollTop = 0;
+  try { drawCardArt($('cardart'), c); } catch (e) { /* card text still shows */ }
+  $('cardclose').onclick = () => { modal.hidden = true; };
   document.querySelectorAll('[data-cardalloc]').forEach(b => b.onclick = () => {
     const pts = state.player.skillPoints;
     doAct({ type:'allocate', stat:b.dataset.cardalloc });
     if (state.player.skillPoints < pts) { sfx('allocate'); b.textContent += ' ✓'; b.disabled = true; }
   });
   renderHud();
+}
+function attackNearest() {
+  if (!confirmed || state.over) return;
+  const p = state.player;
+  const foe = state.enemies.filter(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) === 1)
+    .sort((a, b) => a.hp - b.hp)[0];
+  if (foe) { facing = Math.sign(foe.x - p.x) || facing; doAct({ type: 'move', dx: foe.x - p.x, dy: foe.y - p.y }); return; }
+  floater(p.x, p.y, '⚔️', '#ffd166'); sfx('hit');
+  guideSay(null, '旁边没怪，挥空啦。走近了再按攻击，或者直接撞上去也行。');
 }
 function useSkill(i) {
   if (!confirmed) return;
@@ -321,10 +358,101 @@ function useSkill(i) {
     floater(state.player.x, state.player.y, `${sk.emoji} ${sk.name}`, '#b8a6ff');
     sfx(sk.kind === 'freedraw' ? 'cardSR' : 'skill-' + sk.kind);
     if (sk.kind === 'freedraw' && state.lastCard) { /* card logged */ }
-    feedback(before);
+    feedback(before); if (Math.random() < 0.5) actionSay('skill');
   }
   renderHud();
 }
+
+// ---- Save checkpoint (autosaved every floor), death taunts, action feedback ----
+let deathCounted = false, lastChestHintTurn = -99;
+const store = { get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+                set(k,v){ try { localStorage.setItem(k,v); } catch {} },
+                del(k){ try { localStorage.removeItem(k); } catch {} } };
+const totalDeaths = () => +(store.get('deepvault-deaths') || 0);
+function saveGame() {
+  const p = state.player;
+  store.set('deepvault-save', JSON.stringify({ seed: state.seed, floor: state.floor, turn: state.turn,
+    player: { hp:p.hp, maxHp:p.maxHp, level:p.level, xp:p.xp, gold:p.gold, potions:p.potions,
+      weapon:p.weapon, armor:p.armor, kills:p.kills, shards:p.shards, skillPoints:p.skillPoints,
+      luck:p.luck, pity:p.pity, cards:p.cards, bonus:p.bonus, jobId:p.job.id } }));
+}
+function loadSave() { try { return JSON.parse(store.get('deepvault-save')); } catch { return null; } }
+function resumeSave(save) {
+  state = createGame(save.seed); seedInput.value = save.seed;
+  const sp = save.player;
+  Object.assign(state.player, sp, { job: JOBS.find(j => j.id === sp.jobId) || state.player.job });
+  state.rng = mulberry32((save.seed * 31 + save.floor * 7919) >>> 0);
+  enterFloor(state, save.floor);
+  state.player.hp = Math.min(sp.hp, state.player.maxHp);
+  particles = []; floaters = []; pathQueue = []; anim = null; afterimages = []; deathCounted = false;
+  confirmed = true; overlay.hidden = true; overlayCard.className = '';
+  renderHud();
+  guideSay(null, `存档点读好啦，第${save.floor}层。别再死给我看，尾巴勾人很累的。`);
+}
+const DEATH_TAUNTS = [
+  '第一次死，算你探路。下次看清怪再撞上去。',
+  '又死啦？这是第二次了，我尾巴都勾酸了。',
+  '第三次！你是不是故意死给我看的？存档点在等你，别头铁。',
+  '死这么多次，墓碑都能排成一排了。换个走法，听话。',
+  '我宣布，你是我带过最费尾巴的勇者。再来，这次慢点。',
+];
+function deathTaunt() { return DEATH_TAUNTS[Math.min(totalDeaths() - 1, DEATH_TAUNTS.length - 1)] || DEATH_TAUNTS[0]; }
+const ACTION_LINES = {
+  kill: ['打得不错嘛，继续，别飘。','这一刀我都看见了，屏幕外给你鼓掌。','怪倒了，碎片记得攒着抽卡。'],
+  potion: ['早该喝了，省药省出一块墓碑。','喝完继续，别又残血乱冲。'],
+  descend: ['下一层存档点记好了。越往下，心跳声越清楚，你听见了吗？','下楼啦，我在下面等你，别回头。'],
+  chest: ['宝箱！快点它开，里面有好东西，我藏的。','感叹号都冒出来了，还不去开宝箱？'],
+  skill: ['技能放得及时，这才像勇者。','这一招帅，我记下了。'],
+};
+function actionSay(kind) {
+  const pool = (ACTION_LINES[kind] || []).map((line, i) => [kind + '-' + i, line])
+    .filter(([k]) => !state.guideUsed.has(k));
+  if (!pool.length) return;
+  const [k, line] = pool[Math.floor(Math.random() * pool.length)];
+  state.guideUsed.add(k); guideSay(null, line);
+}
+function showStartScreen() {
+  const save = loadSave();
+  const saveJob = save ? (JOBS.find(j => j.id === save.player.jobId) || {}).name : '';
+  overlay.hidden = false; overlayCard.className = 'startscreen';
+  overlayCard.innerHTML =
+    `<canvas class="startcat" id="startcat" width="190" height="190"></canvas>` +
+    `<h2>DEEP VAULT</h2><div class="paws">🐾 🐾 🐾</div>` +
+    `<p>你在一座地牢里醒来，耳边有很轻的铃铛声。<br>团团蹲在入口边，装作只是个新手向导。</p>` +
+    `<p>三十层在下面。先抽你的职业，看清了再出发。</p>` +
+    (totalDeaths() >= 2 ? `<p style="color:#ff8fab">团团：「你已经死过 ${totalDeaths()} 次了。这次争气点。」</p>` : '') +
+    `<button type="button" class="bigbtn" id="startdraw">🎰 开始 · 抽取职业</button>` +
+    (save ? `<button type="button" class="subbtn" id="resumesave">💾 继续存档 · 第${save.floor}层 · ${saveJob}</button>` : '') +
+    `<button type="button" class="subbtn" id="startnewseed">🎲 换个种子重新开</button>` +
+    `<p style="color:#8a8068;font-size:12.5px">Seed ${state.seed} · 每过一层自动存档 · 点开始才会抽职业</p>`;
+  const sc = $('startcat').getContext('2d'); sc.imageSmoothingEnabled = false;
+  sc.drawImage(spriteCanvas('guidecat'), 4, 2, 182, 182);
+  $('startdraw').onclick = drawJobAnimation;
+  if (save) $('resumesave').onclick = () => resumeSave(save);
+  $('startnewseed').onclick = () => newRun(Math.floor(Math.random() * 1e9));
+}
+let jobDrawing = false;
+function drawJobAnimation() {
+  if (jobDrawing) return; jobDrawing = true;
+  sfx('cardSR');
+  overlayCard.className = 'startscreen';
+  overlayCard.innerHTML =
+    `<p style="letter-spacing:3px;color:#b8ae94">团团把爪子伸进卡池……</p>` +
+    `<canvas class="slotcat" id="slotcat" width="168" height="168"></canvas>` +
+    `<div class="slotname" id="slotname">？？？</div><p id="slothint">抽取中，别眨眼。</p>`;
+  const pc = $('slotcat').getContext('2d'); pc.imageSmoothingEnabled = false;
+  let step = 0; const total = 16;
+  const tick = () => {
+    const j = step >= total ? state.player.job : JOBS[Math.floor(Math.random() * JOBS.length)];
+    pc.clearRect(0, 0, 168, 168); pc.drawImage(spriteCanvas(j.id), 6, 4, 156, 156);
+    $('slotname').textContent = step >= total ? `${j.emoji} ${j.name}` : `${j.emoji} ${j.name}？`;
+    sfx('guide');
+    if (step++ >= total) { jobDrawing = false; sfx('cardSSR'); setTimeout(showJobConfirm, 420); return; }
+    setTimeout(tick, 70 + step * step * 1.15);
+  };
+  tick();
+}
+
 function showJobConfirm() {
   const p = state.player, j = p.job;
   const stats = [['攻击',5+p.bonus.atk],['防御',3+p.bonus.def],['生命',Math.round(p.maxHp/6)],['暴击',3+p.bonus.crit],['闪避',3+p.bonus.speed],['幸运',5+p.luck]];
@@ -337,7 +465,7 @@ function showJobConfirm() {
     `<div class="skill"><b>普攻</b> · 撞向敌人攻击，弹道是${{ 'night-snack':'旋转面碗','slacker':'甩出去的咸鱼','all-nighter':'抛物线月亮','big-eater':'旋转饭碗','off-banner':'旋转卡牌','stubborn':'嘴炮气泡','lying-flat':'飞枕头'}[j.id]}。Space闪避翻滚，F开宝箱。</div>` +
     j.skills.map((sk,i)=>`<div class="skill"><canvas class="skill-icon-canvas" data-skill-icon="${sk.name}" width="48" height="48" aria-hidden="true"></canvas><span><b>技能${i+1} ${sk.name}</b>（${sk.kindLabel} · 冷却${sk.cd}回合）· ${sk.desc}</span></div>`).join('') +
     `<p>团团蹲在入口边：「看清啦？三十层在下面等你，别一上来就死给我看。」</p>` +
-    `<button class="confirmbtn" id="jobconfirm">我已知晓，开始冒险</button>`;
+    `<button type="button" class="confirmbtn" id="jobconfirm">我已知晓，开始冒险</button>`;
   const pc = $('jobportrait').getContext('2d'); pc.imageSmoothingEnabled=false;
   for (let i = 0; i < 46; i++) { pc.fillStyle = i % 5 ? 'rgba(255,255,255,.55)' : '#fef3c7';
     pc.fillRect((i * 53) % 164, (i * 37) % 118, 3, 3); }
@@ -345,13 +473,13 @@ function showJobConfirm() {
   pc.fillStyle = 'rgba(0,0,0,.42)'; pc.beginPath(); pc.ellipse(84, 152, 52, 9, 0, 0, 7); pc.fill();
   pc.drawImage(spriteCanvas(j.id), 8, 4, 152, 152);
   document.querySelectorAll('#overlay-card [data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
-  $('jobconfirm').onclick = () => { confirmed = true; overlay.hidden = true; overlayCard.className='';
+  $('jobconfirm').onclick = () => { confirmed = true; overlay.hidden = true; overlayCard.className=''; saveGame();
     guideSay(null, '好，勇者。点地图或按方向键走动，撞上去就能打怪。宝箱记得开，卡记得抽。'); renderHud(); };
 }
 function newRun(seed) {
   state = createGame(seed); seedInput.value = seed;
-  particles = []; floaters = []; pathQueue = []; anim = null; facing = 1; confirmed = false; afterimages = [];
-  renderHud(); showJobConfirm();
+  particles = []; floaters = []; pathQueue = []; anim = null; facing = 1; confirmed = false; afterimages = []; deathCounted = false;
+  renderHud(); showStartScreen();
 }
 function readSeed() {
   const raw = seedInput.value.trim();
@@ -370,6 +498,7 @@ addEventListener('keydown', e => {
   else if (e.key === '>') doAct({ type: 'descend' });
   else if (k === 'r') newRun(state.seed);
   else if (k === 'g') drawCard();
+  else if (k === 'j') attackNearest();
   else if (e.key === ' ') { e.preventDefault(); doAct({ type:'dodge' }); }
   else if (k === 'f') doAct({ type:'openChest' });
   else if (['1','2','3'].includes(k)) useSkill(+k - 1);
@@ -382,6 +511,7 @@ $('wait').onclick = () => doAct({ type: 'wait' });
 $('dodge').onclick = () => doAct({ type: 'dodge' });
 $('chest').onclick = () => doAct({ type: 'openChest' });
 $('guidecat').onclick = () => guideSay(1);
+$('attackbtn').onclick = attackNearest;
 $('mute').onclick = e => { setMuted(!isMuted()); e.target.textContent = isMuted() ? '🔇 Muted' : '🔊 Sound'; };
 
 // Hold-to-move pad (140ms repeat, stops next to enemies via pathQueue guard feel).

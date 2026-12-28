@@ -99,19 +99,54 @@ export function spriteCanvas(kind) {
   const rows = SPRITES[kind] || SPRITES.rat;
   const grid = rows.map(r => [...r.padEnd(16, '.')]);
   while (grid.length < 16) grid.push(Array(16).fill('.'));
-  const c = document.createElement('canvas'); c.width = 48; c.height = 48;
+  const c = document.createElement('canvas'); c.width = 96; c.height = 96;
+  if (kind === 'guidecat' || kind === 'tuantuan') { drawCuteTuantuan(c.getContext('2d'), 96); cache.set(kind, c); return c; }
   const x = c.getContext('2d');
   const at = (i, j) => (grid[j] && grid[j][i]) || '.';
   for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
     const col = PAL[at(i, j)]; if (!col) continue;
-    x.fillStyle = col; x.fillRect(i * 3, j * 3, 3, 3);
-    if (at(i, j - 1) !== at(i, j)) { x.fillStyle = 'rgba(255,255,255,.28)'; x.fillRect(i * 3, j * 3, 3, 1); }
-    if (at(i, j + 1) !== at(i, j)) { x.fillStyle = 'rgba(0,0,0,.30)'; x.fillRect(i * 3, j * 3 + 2, 3, 1); }
-    if (at(i - 1, j) !== at(i, j)) { x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(i * 3, j * 3, 1, 3); }
-    if (at(i, j) === 'E') { x.fillStyle = '#ffffff'; x.fillRect(i * 3, j * 3, 1, 1); }
+    x.fillStyle = col; x.fillRect(i * 6, j * 6, 6, 6);
+    if (at(i, j - 1) !== at(i, j)) { x.fillStyle = 'rgba(255,255,255,.28)'; x.fillRect(i * 6, j * 6, 6, 2); }
+    if (at(i, j + 1) !== at(i, j)) { x.fillStyle = 'rgba(0,0,0,.30)'; x.fillRect(i * 6, j * 6 + 4, 6, 2); }
+    if (at(i - 1, j) !== at(i, j)) { x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(i * 6, j * 6, 2, 6); }
+    if (at(i, j) === 'E') { x.fillStyle = '#ffffff'; x.fillRect(i * 6, j * 6, 2, 2); }
   }
-  for (const [i, j, col] of DETAIL[kind] || []) { x.fillStyle = col; x.fillRect(i * 3 + 1, j * 3 + 1, 2, 2); }
+  for (const [i, j, col] of DETAIL[kind] || []) { x.fillStyle = col; x.fillRect(i * 6 + 2, j * 6 + 2, 3, 3); }
   cache.set(kind, c); return c;
+}
+
+
+// Cute Tuantuan: round cream cat, triangle ears, big eyes, blush, bell, tail.
+// Drawn in a 48-unit space so she reads as a cat at guide size and boss size.
+function drawCuteTuantuan(x, size) {
+  const u = size / 48; x.save(); x.scale(u, u); x.lineJoin = 'round';
+  const ell = (cx, cy, rx, ry, fill, stroke) => { x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, 7);
+    if (fill) { x.fillStyle = fill; x.fill(); } if (stroke) { x.strokeStyle = stroke; x.lineWidth = 1.1; x.stroke(); } };
+  const tri = (pts, fill, stroke) => { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]);
+    x.lineTo(pts[1][0], pts[1][1]); x.lineTo(pts[2][0], pts[2][1]); x.closePath();
+    x.fillStyle = fill; x.fill(); if (stroke) { x.strokeStyle = stroke; x.lineWidth = 1.1; x.stroke(); } };
+  x.strokeStyle = '#e6a15c'; x.lineWidth = 4; x.lineCap = 'round';
+  x.beginPath(); x.arc(40, 35, 7, -0.6, 1.9); x.stroke();               // tail
+  tri([[7,17],[10,2],[21,11]], '#fef3c7', '#14101c');                  // ears
+  tri([[41,17],[38,2],[27,11]], '#fef3c7', '#14101c');
+  tri([[10,14],[12,6],[17,11]], '#fda4af'); tri([[38,14],[36,6],[31,11]], '#fda4af');
+  ell(24, 40, 11, 7.5, '#fef3c7', '#14101c');                           // body
+  ell(24, 22.5, 18, 13.5, '#fef3c7', '#14101c');                        // head
+  ell(14.5, 13.5, 5.5, 3.5, '#e6a15c');                                 // orange patch
+  for (const cx of [17, 31]) { ell(cx, 23.5, 3, 3.6, '#14101c'); ell(cx - 1, 22, 1.1, 1.1, '#ffffff'); }
+  tri([[22,28],[26,28],[24,30]], '#be185d');                            // nose
+  x.strokeStyle = '#14101c'; x.lineWidth = .8;
+  x.beginPath(); x.arc(21.5, 29.5, 2.5, 0.2, 1.7); x.stroke();          // mouth
+  x.beginPath(); x.arc(26.5, 29.5, 2.5, 1.4, 2.9); x.stroke();
+  ell(11.5, 28.5, 2.6, 1.5, '#fda4af'); ell(36.5, 28.5, 2.6, 1.5, '#fda4af'); // blush
+  x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = .7;             // whiskers
+  for (const [x0,y0,x1,y1] of [[2,25,10,26],[2,29,10,28],[46,25,38,26],[46,29,38,28]]) {
+    x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); }
+  x.strokeStyle = '#e11d48'; x.lineWidth = 2.2;                         // collar
+  x.beginPath(); x.arc(24, 33, 8.5, 0.35, Math.PI - 0.35); x.stroke();
+  ell(24, 39, 3, 3, '#f0c75e', '#14101c');                              // bell
+  ell(17.5, 45.5, 3.5, 2, '#fef3c7', '#14101c'); ell(30.5, 45.5, 3.5, 2, '#fef3c7', '#14101c'); // paws
+  x.restore();
 }
 
 // ---- Pixel skill icons: one motif per skill name (21 skills) ----
