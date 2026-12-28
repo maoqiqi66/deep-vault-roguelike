@@ -319,6 +319,45 @@ export function createGame(seed = 12345) {
   return state;
 }
 
+
+// Per-floor briefing shown on entry: what is new/dangerous on this floor
+// and how to deal with it. Numbers mirror populate()/trap rules above:
+// enemies min(10+2f,30), traps 4+f dealing 3+f, boss every 5 floors,
+// archer (ranged 5) + orc from floor 3, wraith from floor 5.
+export const FLOOR_GUIDES = [
+ {name:'潮湿地窖', danger:'只有洞穴老鼠怪和哥布林怪，贴脸才会咬你；地上有5个尖刺陷阱，踩中掉4血。', counter:'点地面走、点怪打；先开宝箱攒碎片抽卡，⚠️尖刺格绕开走。'},
+ {name:'骷髅出没', danger:'新怪骷髅怪，血比老鼠厚、带1点防御；陷阱6个，踩中掉5血。', counter:'别被两只怪夹住，逐个贴脸打；碎片够10就抽卡加点，优先攻击或生命。'},
+ {name:'弓手与兽人', danger:'没有冻伤特性！这层新出暗弓手怪（隔5格远程射你）和兽人怪（血厚攻高）；走路掉血多半是踩了尖刺陷阱（7个，踩中掉6血）或被弓手射中。', counter:'看清地上⚠️尖刺格绕开；被弓手盯上就贴身打它或躲到墙后断视线；兽人别硬扛，技能和闪避留给它。'},
+ {name:'熔炉走廊', danger:'怪的攻击开始变高，陷阱8个踩中掉7血，精英房的怪更凶。', counter:'上下两路能绕开精英房；残血先找休息房回血或喝药，别贪宝箱。'},
+ {name:'守卫Boss层', danger:'新怪幽灵怪（攻击高）；本层有守卫Boss，血厚攻高，贴脸打你很疼。', counter:'进Boss房前回满血、留好技能；被贴脸时用闪避翻滚躲2回合，再回头打。'},
+ {name:'幽灵画廊', danger:'幽灵怪越来越多，陷阱10个踩中掉9血。', counter:'加点补一点防御或生命；弓手和幽灵先杀，老鼠哥布林后清。'},
+ {name:'心跳墙面', danger:'怪血量继续涨，陷阱11个踩中掉10血。', counter:'每层最多抽3张卡，抽满就下楼别刷；记忆房集碎片还能回血，顺路都进。'},
+ {name:'深蓝回廊', danger:'敌人数量接近上限，陷阱12个踩中掉11血。', counter:'别在走廊中间被围，退到门口一对一；范围技能留给被围的时候。'},
+ {name:'三头犬前夜', danger:'下一层就是地狱三头犬；本层陷阱13个踩中掉12血。', counter:'这层把药和技能留一手，抽卡加点补防御/生命，满血再下楼。'},
+ {name:'地狱三头犬', danger:'Boss地狱三头犬：焦虑/失眠/拖延三颗头，近战咬人攻击17、生命350。', counter:'贴脸输出、它抬头就闪避躲2回合；残血拉开喝药再回来，死了从本层入口重开。'},
+ {name:'心电图纹路', danger:'墙面浮出心电图纹路；怪攻防继续涨，陷阱15个踩中掉14血。', counter:'防御是百分比减伤（上限60%），堆防御对Boss战最划算；别踩⚠️。'},
+ {name:'药味渐浓', danger:'兽人和幽灵成群，陷阱16个踩中掉15血。', counter:'先杀远程弓手，再处理近战；小卖部和休息房别错过。'},
+ {name:'记忆深处', danger:'怪数量已满30只，陷阱17个踩中掉16血。', counter:'不用清全图，沿金色目标条找楼梯，顺路拿记忆和宝藏就行。'},
+ {name:'守卫再临前', danger:'下一层又有守卫Boss；陷阱18个踩中掉17血。', counter:'留满血和至少一瓶药下楼，技能冷却转好再进Boss房。'},
+ {name:'守卫Boss层', danger:'守卫Boss比第5层强得多，攻击约22；陷阱19个踩中掉18血。', counter:'闪避躲它的贴脸回合，技能好了立刻放；打不过就绕路先抽卡加点再回来。'},
+ {name:'消毒水走廊', danger:'空气里有消毒水味；怪血攻齐涨，陷阱20个踩中掉19血。', counter:'加点别全堆攻击，生命和防御跟上；⚠️尖刺一格都别踩。'},
+ {name:'探视木牌', danger:'弓手远程伤害很疼，陷阱21个踩中掉20血。', counter:'利用墙角断弓手视线，贴身后它就没优势；团团拆墙开的近道可以走。'},
+ {name:'雾气弥漫', danger:'精英房怪更凶，陷阱22个踩中掉21血。', counter:'上下两路选怪少的那条；精英房没把握就绕开，不丢人。'},
+ {name:'管家前夜', danger:'下一层恶魔管家会远程攻击；陷阱23个踩中掉22血。', counter:'这层补满血、留闪避；想想怎么贴到管家脸上，远程怪怕近身。'},
+ {name:'恶魔管家', danger:'Boss恶魔管家：生命920、攻击26、射程5格，隔着房间就能打你。', counter:'别站在空地和它对射，借墙和走廊贴身打；它拉开距离你就追，闪避躲关键回合。'},
+ {name:'喊名声', danger:'远处像有人喊你的名字；怪攻再涨，陷阱25个踩中掉24血。', counter:'抽卡3张抽满就走，别恋战；记忆碎片集齐8段有觉醒奖励。'},
+ {name:'病房回廊', danger:'陷阱26个踩中掉25血，一脚下去小半管血。', counter:'走路盯着⚠️格，点地图时看清路线别直穿陷阱区。'},
+ {name:'心跳加速', danger:'幽灵和兽人一口很疼，陷阱27个踩中掉26血。', counter:'残血立刻喝药或找休息房，别想着再打一只就回血。'},
+ {name:'守卫前夜', danger:'下一层守卫Boss；陷阱28个踩中掉27血。', counter:'满血、满技能、带药再下楼；这层宝藏房碎片优先抽卡。'},
+ {name:'守卫Boss层', danger:'守卫Boss攻击约31、生命过千；陷阱29个踩中掉28血。', counter:'闪避和治疗技能轮着用，别站着互换血；死了从本层入口重开，卡和加点都保留。'},
+ {name:'王座回廊', danger:'最后五层，怪最强，陷阱30个踩中掉29血。', counter:'只走目标路线，少开不必要的房；药留给Boss层。'},
+ {name:'铃铛声近了', danger:'陷阱31个踩中掉30血，弓手幽灵成群。', counter:'贴墙走断远程视线；被围就放范围技能加闪避脱身。'},
+ {name:'梦境边缘', danger:'陷阱32个踩中掉31血，怪攻接近峰值。', counter:'加点优先生命/防御保命，攻击够打Boss就行。'},
+ {name:'团团前夜', danger:'下一层就是团团本尊；陷阱33个踩中掉32血。', counter:'这层把血回满、药备好、卡抽满3张，再下去见她。'},
+ {name:'团团 · 造梦者', danger:'最终Boss团团：生命1790、攻击35，每4回合嘲笑你一句。打赢她才能醒过来。', counter:'贴脸输出、闪避躲爪、残血喝药别贪刀；记忆8段集齐的话醒来什么都不落下。'},
+];
+export const floorGuide = floor => FLOOR_GUIDES[Math.max(1, Math.min(MAX_FLOOR, floor)) - 1];
+
 export function enterFloor(state, floor) {
   state.floor = floor;
   const { grid, rooms, start } = genFloor(state.rng, floor);
@@ -334,6 +373,8 @@ export function enterFloor(state, floor) {
     : floor>=21?'空气里有消毒水的味道，远处像有人在喊你的名字。'
     : floor>=11?'墙面浮出心电图一样的纹路，一跳，一跳，和你的心跳重合。'
     : floor>1?'怪物们的怪话越来越多，好像这座地牢在偷偷记着什么。':null;
+  const fg = floorGuide(floor);
+  log(state, `📖 第${floor}层「${fg.name}」：${fg.danger} 应对：${fg.counter}`);
   if (story) log(state, story);
 }
 

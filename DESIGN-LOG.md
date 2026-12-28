@@ -61,3 +61,15 @@ card-reveal modal, settlement overlay. 51 tests pass.
   (no fixed overlay) tracks a 4-step tutorial and always points at the
   next goal — adjacent monster, chest, stairs, or nearest exploration
   frontier — with paw marker and one-tap go-to button.
+
+- v7 transparent bosses + per-floor briefing (owner + playtester
+  feedback): the three detailed bosses (floor 10 cerberus, 20 demon
+  butler, 30 Tuantuan) are true transparent cutouts standing on the
+  map floor with a ground shadow — the rounded-badge square texture
+  is gone from map, boss bar and victory portrait. Every floor 1-30
+  now opens with an in-flow briefing card (what is new/dangerous +
+  how to counter it, numbers mirroring the real spawn/trap rules;
+  floor 3 explicitly states there is no frostbite trait — walking
+  damage is spike traps / the new ranged archer), dismissible and
+  re-openable via the "本层介绍" button, also logged to the chronicle.
+  99 tests pass.

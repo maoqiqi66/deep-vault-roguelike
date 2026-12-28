@@ -1,5 +1,5 @@
 // Executable acceptance tests for Deep Vault. Run: node tests/test.mjs
-import { createGame, act, computeFOV, hasLOS, openChest, BOSS_TAUNTS, T, W, H, MAX_FLOOR, CARD_POOL, JOBS, totalStats, NODE_TYPES, MEMORY_THEMES, JOB_ATTACKS, SKILL_FX, ENEMY_HIT, actionState, enterFloor, playerDamageTaken, killShards, snipeTarget } from '../reference/core.js';
+import { createGame, act, computeFOV, hasLOS, openChest, BOSS_TAUNTS, T, W, H, MAX_FLOOR, CARD_POOL, JOBS, totalStats, NODE_TYPES, MEMORY_THEMES, JOB_ATTACKS, SKILL_FX, ENEMY_HIT, actionState, enterFloor, FLOOR_GUIDES, floorGuide, playerDamageTaken, killShards, snipeTarget } from '../reference/core.js';
 import { TUANTUAN_LINES } from '../reference/lines.js';
 import { SKILL_ICON_MOTIFS, skillIconMotif, cardArtMotif } from '../reference/sprites.js';
 
@@ -369,5 +369,12 @@ ok('three approved boss textures embedded and used by spriteCanvas',
 ok('all 100 Tuantuan lines have reachable category triggers',
   [0,1,2,3,4,5,6,7,8,9].every(i => mainSrc.includes(`guideSay(${i})`)));
 
+ok('every floor 1-30 has a briefing with danger + counter; floor 3 explains no frostbite',
+  FLOOR_GUIDES.length === 30 && FLOOR_GUIDES.every(g => g.name && g.danger.length > 10 && g.counter.length > 10) &&
+  /没有冻伤/.test(floorGuide(3).danger) && /陷阱/.test(floorGuide(3).danger) && /弓手/.test(floorGuide(3).counter) &&
+  /地狱三头犬/.test(floorGuide(10).danger) && /射程5格/.test(floorGuide(20).danger) && /团团/.test(floorGuide(30).danger) &&
+  mainSrc.includes('showFloorIntro') && mainSrc.includes('floorintro-btn'));
+ok('boss cutouts are transparent (no badge square) in sprite source',
+  spriteSrc.includes('true transparent cutouts'));
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

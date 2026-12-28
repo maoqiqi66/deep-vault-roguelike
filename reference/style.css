@@ -365,3 +365,21 @@ body.scrolling .panel,body.scrolling button,body.scrolling canvas{box-shadow:inh
  .node{width:25px;height:25px}
  .savecard{padding:12px}.startscreen .resumebtn{font-size:18px}
 }
+
+
+/* --- 2225: transparent boss cutouts + per-floor briefing card ---
+   Bosses are cut out with transparent backgrounds and stand on the
+   map floor (ground shadow only); the old rounded-badge square is
+   gone from the map, boss bar and victory portrait. */
+#bossportrait{border:none;background:none;border-radius:0}
+.endscreen .endportrait{border:none;background:none;border-radius:0}
+#floorintro{text-align:left;background:#1d1730;border:2px solid #67e8f9;border-radius:12px;
+ padding:10px 12px;margin-bottom:8px;line-height:1.65;font-size:14px;color:#e8e2d0}
+#floorintro[hidden]{display:none}
+#floorintro .fi-tag{display:inline-block;background:#67e8f9;color:#0b2230;font-weight:900;
+ border-radius:99px;padding:2px 11px;font-size:13px;margin-bottom:5px}
+#floorintro p{margin:3px 0}
+#floorintro b{color:#ffd166}
+#floorintro-ok{width:100%;margin-top:7px;background:#67e8f9;color:#0b2230;border-color:#a5f3fc;
+ font-weight:900;padding:11px;border-radius:11px;font-size:15px}
+@media(max-width:760px){#floorintro{font-size:13.5px;padding:9px 10px}}

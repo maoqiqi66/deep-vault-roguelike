@@ -1,6 +1,6 @@
-import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState } from './core.js';
+import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState, floorGuide } from './core.js';
 import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif, jobSpritesReady, onJobSpritesReady } from './sprites.js';
-const BUILD = 'v2026.12.28-2205'; // visible build tag: if this is not on the start screen, it is a cached old page
+const BUILD = 'v2026.12.28-2225'; // visible build tag: if this is not on the start screen, it is a cached old page
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
@@ -296,6 +296,24 @@ function updateActionButtons() {
 // chips / action buttons update per turn; heavy panels rebuild on change.
 let hudSig = {};
 function sigChanged(key, sig) { if (hudSig[key] === sig) return false; hudSig[key] = sig; return true; }
+
+// Per-floor briefing card: shown in-flow above the map on every floor
+// entry (descend / resume / retry / first confirm), dismissible, and
+// re-openable from the bar button. No fixed overlay (phone tearing).
+let introShownFor = null;
+function showFloorIntro(force = false) {
+  const el = $('floorintro'); if (!el || !state) return;
+  if (!force && introShownFor === state.floor) return;
+  introShownFor = state.floor;
+  const g = floorGuide(state.floor);
+  el.hidden = false;
+  el.innerHTML =
+    `<span class="fi-tag">📖 第 ${state.floor} 层 · ${g.name}</span>` +
+    `<p><b>这层有什么：</b>${g.danger}</p>` +
+    `<p><b>怎么应对：</b>${g.counter}</p>` +
+    `<button type="button" id="floorintro-ok">知道了，出发 🐾</button>`;
+  $('floorintro-ok').onclick = () => { el.hidden = true; sfx('guide'); queueDraw(); };
+}
 function renderHud() {
   const p = state.player, hpPct = Math.max(0, p.hp / p.maxHp * 100), xpPct = p.xp / (p.level * 20) * 100;
   if (!hud.firstElementChild) hud.innerHTML =
@@ -385,6 +403,7 @@ function renderHud() {
       bx.imageSmoothingEnabled = true; bx.drawImage(spriteCanvas(boss.bossType || boss.kind), 0, 0, bp.width, bp.height);
     } }
   if (sigChanged('route', state.floor + '|' + state.currentRoom + '|' + state.visitedRooms.join(',') + '|' + state.memory.length)) renderRoute();
+  if (confirmed && !state.over && !modalOpen()) showFloorIntro();
   drawMinimap(); drawGuideCat(); updateActionButtons(); updateTutorial();
   if (sigChanged('log', state.log.length + '|' + (state.log[state.log.length - 1] || ''))) {
     logEl.innerHTML = state.log.slice(-14).map(m => `<div>${m}</div>`).join('');
@@ -560,17 +579,17 @@ function draw(now) {
   for (const e of state.enemies) {
     if (!state.visible.has(e.x + ',' + e.y)) continue;
     const [ex, ey] = posOf(e, e.x, e.y), big = e.kind === 'boss';
-    if (big) { ctx.fillStyle = `rgba(255,59,107,${.16 + .08 * Math.sin(now / 300)})`;
+    if (big) { ctx.fillStyle = `rgba(255,59,107,${.07 + .04 * Math.sin(now / 300)})`;
       ctx.beginPath(); ctx.arc(ex + TS / 2, ey + TS / 2, TS * .85, 0, 7); ctx.fill(); }
     ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath();
-    ctx.ellipse(ex + TS / 2, ey + TS - 2, TS * .34, 3.5, 0, 0, 7); ctx.fill();
+    ctx.ellipse(ex + TS / 2, ey + TS - 2, TS * (big ? .85 : .34), big ? 6 : 3.5, 0, 0, 7); ctx.fill();
     // hit state: knockback, squash and white flash for ~320ms after a strike
     const hf = hitFx.find(h => h.name === e.name && Math.abs(h.x - e.x) <= 1 && Math.abs(h.y - e.y) <= 1 &&
       now - h.t0 >= 0 && now - h.t0 < 340);
     let hx = ex, hy = ey, squash = 1;
     if (hf) { const k = (now - hf.t0) / 340, kick = Math.sin(k * Math.PI);
       hx += hf.dx * kick * 9; hy += hf.dy * kick * 9 - kick * 3; squash = 1 - kick * .16; }
-    const size = big ? TS * 2.35 : TS - 2;
+    const size = big ? TS * 2.7 : TS - 2;
     ctx.save(); ctx.translate(hx + size / 2, hy + size); ctx.scale(2 - squash > 1.16 ? 1.16 : 1 / squash, squash);
     ctx.translate(-(hx + size / 2), -(hy + size));
     drawSprite(ctx, e.bossType || e.kind, hx + (big ? TS / 2 - size / 2 : 1), hy + (big ? TS - size : 0), size, false, 1,
@@ -845,7 +864,7 @@ function resumeSave(save, reviveFull = false) {
   state.player.hp = reviveFull ? state.player.maxHp : Math.max(1, Math.min(sp.hp || state.player.maxHp, state.player.maxHp));
   particles = []; floaters = []; clearPath(); anim = null; afterimages = []; deathCounted = false;
   hudSig = {}; minimapKey = ''; minimapShownKey = ''; chaseWarnedFloor = 0; prevTotals = null;
-  confirmed = true; overlay.hidden = true; overlayCard.className = '';
+  confirmed = true; overlay.hidden = true; overlayCard.className = ''; introShownFor = null;
   renderHud();
   guideSay(null, `读档成功：第${save.floor}层入口。职业、卡和加点都在，别再死给我看，尾巴勾人很累的。`);
 }
@@ -946,7 +965,7 @@ function showJobConfirm() {
   drawJobPortrait($('jobportrait'), j.id);
   document.querySelectorAll('#overlay-card [data-skill-icon]').forEach(cv2 => drawSkillIcon(cv2, cv2.dataset.skillIcon));
   $('jobconfirm').onclick = () => { confirmed = true; overlay.hidden = true; overlayCard.className=''; saveGame();
-    guideSay(null, '好，勇者。手机不用方向键：直接点地图上的地面走路，点怪打怪，点宝箱开箱。地图上方金色条会一直告诉你下一步去哪。'); renderHud(); };
+    introShownFor = null; guideSay(null, '好，勇者。手机不用方向键：直接点地图上的地面走路，点怪打怪，点宝箱开箱。地图上方金色条会一直告诉你下一步去哪。'); renderHud(); };
 }
 function newRun(seed) {
   state = createGame(seed); seedInput.value = seed;
@@ -984,6 +1003,7 @@ $('wait').onclick = () => doAct({ type: 'wait' });
 $('dodge').onclick = e => doAct({ type: 'dodge' }, e.currentTarget);
 $('chest').onclick = e => doAct({ type: 'openChest' }, e.currentTarget);
 $('guidecat').onclick = () => guideSay(1);
+$('floorintro-btn').onclick = () => { introShownFor = null; showFloorIntro(true); $('floorintro').scrollIntoView({ block: 'nearest' }); };
 $('attackbtn').onclick = attackNearest;
 $('mute').onclick = e => { setMuted(!isMuted()); e.target.textContent = isMuted() ? '🔇 Muted' : '🔊 Sound'; };
 
