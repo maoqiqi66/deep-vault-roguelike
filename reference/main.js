@@ -4,7 +4,28 @@ import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
 const cv = document.getElementById('game'), ctx = cv.getContext('2d');
-const TS = 48, VIEW_W = cv.width / TS, VIEW_H = cv.height / TS; let camX = 0, camY = 0;
+// Phone: same 24x16 view at 32px tiles (768x512) instead of 1152x768.
+// The full-size canvas repainting every frame while the long page scrolls
+// was tearing into horizontal bands on mobile GPUs.
+const TS = 48;
+const RENDER_SCALE = Math.min(innerWidth, innerHeight) < 640 || innerWidth < 760 ? 2 / 3 : 1;
+cv.width = 24 * TS * RENDER_SCALE; cv.height = 16 * TS * RENDER_SCALE;
+const VIEW_W = 24, VIEW_H = 16; let camX = 0, camY = 0;
+// Only paint while the canvas is actually on screen and the tab is visible;
+// scrolling the panels below no longer fights a 60fps full-canvas repaint.
+let stageVisible = true, rafPending = false;
+function queueDraw() { if (!rafPending && stageVisible && !document.hidden) {
+  rafPending = true; requestAnimationFrame(now => { rafPending = false; draw(now); }); } }
+if ('IntersectionObserver' in window) new IntersectionObserver(es => {
+  stageVisible = es[0].isIntersecting; if (stageVisible) queueDraw();
+}, { rootMargin: '120px' }).observe(cv);
+document.addEventListener('visibilitychange', queueDraw);
+// While the page itself is scrolling, drop decorative effects that force
+// repaint (shadows, shine, blur) so tiles rasterise cleanly.
+let scrollTimer = 0;
+addEventListener('scroll', () => { document.body.classList.add('scrolling');
+  clearTimeout(scrollTimer); scrollTimer = setTimeout(() =>
+    document.body.classList.remove('scrolling'), 160); }, { passive: true });
 const $ = id => document.getElementById(id);
 const hud = $('hud'), logEl = $('log'), seedInput = $('seed'), equipEl = $('equip');
 const overlay = $('overlay'), overlayCard = $('overlay-card');
@@ -260,6 +281,7 @@ function renderHud() {
 }
 
 function draw(now) {
+  ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
   const p = state.player, [wallTop, wallFace, floorA, floorB, dim] = theme();
   const t = anim ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
   const ease = 1 - Math.pow(1 - t, 2);
@@ -271,7 +293,7 @@ function draw(now) {
   camY = Math.max(0, Math.min(H - VIEW_H, p.y - VIEW_H / 2));
   ctx.save();
   if (shake > 0) { ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .82; if (shake < .4) shake = 0; }
-  ctx.fillStyle = '#050408'; ctx.fillRect(-8, -8, cv.width + 16, cv.height + 16);
+  ctx.fillStyle = '#050408'; ctx.fillRect(-8, -8, VIEW_W * TS + 16, VIEW_H * TS + 16);
   ctx.translate(-camX * TS, -camY * TS);
   const roomOf = new Map();
   for (const r of state.rooms) for (let ry = r.y; ry < r.y + r.h; ry++) for (let rx = r.x; rx < r.x + r.w; rx++) roomOf.set(rx + ',' + ry, r);
@@ -456,7 +478,7 @@ function draw(now) {
   const grad = ctx.createRadialGradient(ppx + TS / 2, ppy + TS / 2, TS * 1.2, ppx + TS / 2, ppy + TS / 2, TS * 7.2);
   grad.addColorStop(0, 'rgba(255,190,90,.06)'); grad.addColorStop(.55, 'rgba(255,160,60,.02)');
   grad.addColorStop(1, 'rgba(0,0,0,.42)');
-  ctx.fillStyle = grad; ctx.fillRect(camX * TS - 8, camY * TS - 8, cv.width + 16, cv.height + 16);
+  ctx.fillStyle = grad; ctx.fillRect(camX * TS - 8, camY * TS - 8, VIEW_W * TS + 16, VIEW_H * TS + 16);
   particles = particles.filter(pt => pt.life > 0);
   for (const pt of particles) { pt.x += pt.vx; pt.y += pt.vy; pt.vy += .07; pt.life -= .035;
     ctx.globalAlpha = Math.max(0, pt.life); ctx.fillStyle = pt.color; ctx.fillRect(pt.x, pt.y, pt.size, pt.size); }
@@ -476,7 +498,7 @@ function draw(now) {
     if (state.enemies.some(e => Math.abs(e.x - p.x) + Math.abs(e.y - p.y) <= 1)) pathQueue = [];
     else doAct({ type: 'move', dx: step[0], dy: step[1] });
   }
-  requestAnimationFrame(draw);
+  queueDraw();
 }
 
 function drawMinimap() {
@@ -654,7 +676,7 @@ function drawJobAnimation() {
   overlayCard.className = 'startscreen';
   overlayCard.innerHTML =
     `<p style="letter-spacing:3px;color:#b8ae94">团团把爪子伸进卡池……</p>` +
-    `<canvas class="slotcat" id="slotcat" width="168" height="168"></canvas>` +
+    `<canvas class="slotcat" id="slotcat" width="192" height="192"></canvas>` +
     `<div class="slotname" id="slotname">？？？</div><p id="slothint">抽取中，别眨眼。</p>`;
   const pc = $('slotcat').getContext('2d'); pc.imageSmoothingEnabled = false;
   let step = 0; const total = 16;
@@ -675,7 +697,7 @@ function showJobConfirm() {
   overlay.hidden = false;
   overlayCard.className = 'jobconfirm';
   overlayCard.innerHTML =
-    `<canvas class="portrait" id="jobportrait" width="168" height="168"></canvas>` +
+    `<canvas class="portrait" id="jobportrait" width="192" height="192"></canvas>` +
     `<span class="tag">你抽到的职业</span><h2>${j.emoji} ${j.name}</h2><p>${j.en} · ${j.desc}</p>` +
     stats.map(([label,v])=>`<div class="stat"><span>${label}</span><span class="bar"><i style="width:${Math.max(4,Math.min(100,v*10))}%"></i></span><b>${v}</b></div>`).join('') +
     `<div class="skill"><b>普攻</b> · 撞向敌人攻击，弹道是${{ 'night-snack':'旋转面碗','slacker':'甩出去的咸鱼','all-nighter':'抛物线月亮','big-eater':'旋转饭碗','off-banner':'旋转卡牌','stubborn':'嘴炮气泡','lying-flat':'飞枕头'}[j.id]}。Space闪避翻滚，F开宝箱。</div>` +
@@ -769,4 +791,4 @@ cv.addEventListener('pointerdown', e => {
 });
 
 newRun(20261228);
-requestAnimationFrame(draw);
+queueDraw();

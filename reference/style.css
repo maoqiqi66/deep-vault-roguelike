@@ -212,3 +212,22 @@ button.locked small{color:#9a9078}
 #attackbtn.locked{background:linear-gradient(160deg,#4a3a42,#2b2228);border-color:#6a6274;box-shadow:0 4px 0 #17121a}
 .skillbtn.locked .skill-icon-canvas{filter:grayscale(1) brightness(.75)}
 #build .alloc button.locked,#cardalloc button.locked{background:linear-gradient(#2b2f3a,#1b1e26);border-color:#454b5c;color:#a8a294}
+
+/* --- Scroll-tearing fix + candy portrait sizing --- */
+/* backdrop-filter over a long scrolling page forces full-screen repaints
+   on mobile and tears into horizontal bands; plain dim is enough. */
+#cardmodal{backdrop-filter:none;-webkit-backdrop-filter:none}
+canvas#game{transform:translateZ(0)}
+body.scrolling *,body.scrolling *:before,body.scrolling *:after{
+ animation-play-state:paused!important;transition:none!important}
+body.scrolling .panel,body.scrolling button,body.scrolling canvas{
+ box-shadow:none!important}
+body.scrolling button:after{display:none}
+.jobconfirm .portrait{width:192px;height:192px}
+.startscreen .slotcat{width:192px;height:192px}
+@media(max-width:640px){
+ body{background:#09080d}
+ .jobconfirm .portrait,.startscreen .slotcat{width:min(192px,78vw);height:auto;aspect-ratio:1}
+ .panel{box-shadow:none}
+ canvas{box-shadow:none}
+}
