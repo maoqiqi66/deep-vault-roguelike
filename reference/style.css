@@ -298,3 +298,19 @@ button:after{display:none}
 body.scrolling *,body.scrolling *:before,body.scrolling *:after{animation-play-state:running!important}
 body.scrolling .panel,body.scrolling button,body.scrolling canvas{box-shadow:inherit}
 .startscreen .startcat,.startscreen .slotcat{display:block;margin:0 auto}
+
+/* --- 2125: allocate-click blank panels (owner 20:43 screenshots) ---
+   Tapping a stat button rebuilt the HUD + build panel innerHTML and
+   the panels carried layout containment; her phone browser dropped
+   the text raster of the panels below, leaving blank purple boxes
+   until the next repaint. HUD/build now update text in place (main.js),
+   containment is removed, and touch taps get no transform/filter
+   repaint triggers at all. */
+.panel{contain:none}
+#hud{contain:none}
+@media(hover:none){
+ button:active{transform:none;box-shadow:inherit}
+ button.locked{filter:none}
+ .chip.stat.flash{animation:none;background:#3a2c10;border-color:#f0c75e}
+}
+#build .alloc button small{display:block;min-height:1.35em}

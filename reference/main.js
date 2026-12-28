@@ -1,6 +1,6 @@
 import { createGame, act, T, W, H, MAX_FLOOR, CARD_POOL, totalStats, NODE_TYPES, MEMORY_THEMES, JOBS, mulberry32, enterFloor, actionState } from './core.js';
 import { drawSprite, spriteCanvas, drawSkillIcon, drawCardArt, drawJobPortrait, motifCanvas, skillIconMotif, jobSpritesReady, onJobSpritesReady } from './sprites.js';
-const BUILD = 'v2026.12.28-2110'; // visible build tag: if this is not on the start screen, it is a cached old page
+const BUILD = 'v2026.12.28-2125'; // visible build tag: if this is not on the start screen, it is a cached old page
 import { TUANTUAN_LINES } from './lines.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
@@ -204,15 +204,25 @@ function doAct(a, btn) {
 
 let prevTotals = null;
 const STAT_META = [['atk','⚔️ 总攻击'],['def','🛡️ 总防御'],['crit','💥 暴击'],['speed','💨 闪避'],['luck','🍀 幸运']];
-function statChips() {
+function setText(el, text) { if (el && el.textContent !== String(text)) el.textContent = text; }
+function statChipsHTML() {
+  return STAT_META.map(([k, label]) =>
+    `<span class="chip stat" data-stat="${k}">${label} <b data-stat-value></b><span class="delta" data-stat-delta hidden></span></span>`).join('');
+}
+function updateStatChips() {
   const totals = totalStats(state);
-  const html = STAT_META.map(([k, label]) => {
+  for (const [k] of STAT_META) {
+    const chip = hud.querySelector(`[data-stat="${k}"]`); if (!chip) continue;
     const v = totals[k], changed = prevTotals && prevTotals[k] !== v;
     const suffix = (k === 'crit' || k === 'speed') ? '%' : '';
-    return `<span class="chip stat${changed ? ' flash' : ''}" data-stat="${k}">${label} <b>${v}${suffix}</b>${changed ? ` <span class="delta">${prevTotals[k]}→${v}</span>` : ''}</span>`;
-  }).join('');
+    setText(chip.querySelector('[data-stat-value]'), `${v}${suffix}`);
+    const delta = chip.querySelector('[data-stat-delta]');
+    if (changed) { setText(delta, ` ${prevTotals[k]}→${v}`); delta.hidden = false; }
+    else if (delta && !delta.hidden && !chip.classList.contains('flash')) delta.hidden = true;
+    if (changed) { chip.classList.remove('flash'); void chip.offsetWidth; chip.classList.add('flash');
+      clearTimeout(chip._flashTimer); chip._flashTimer = setTimeout(() => { chip.classList.remove('flash'); delta.hidden = true; }, 1250); }
+  }
   prevTotals = totals;
-  return html;
 }
 function renderRoute() {
   const el = $('route'); if (!el) return;
@@ -264,14 +274,21 @@ let hudSig = {};
 function sigChanged(key, sig) { if (hudSig[key] === sig) return false; hudSig[key] = sig; return true; }
 function renderHud() {
   const p = state.player, hpPct = Math.max(0, p.hp / p.maxHp * 100), xpPct = p.xp / (p.level * 20) * 100;
-  const hudKey = [state.floor,p.hp,p.maxHp,p.level,p.xp,p.gold,p.potions,p.kills,p.shards,p.luck,p.skillPoints,state.seed,state.turn].join('|');
-  if (sigChanged('hud', hudKey)) hud.innerHTML =
-    `<span class="chip">🏰 Floor <b>${state.floor}/${MAX_FLOOR}</b></span>` +
-    `<span class="chip hp${p.hp <= p.maxHp * .3 ? ' low' : ''}">❤️ <b>${p.hp}/${p.maxHp}</b><span class="meter"><i style="width:${hpPct}%"></i></span></span>` +
-    `<span class="chip">⭐ Lv <b>${p.level}</b><span class="meter xp"><i style="width:${xpPct}%"></i></span></span>` +
-    `<span class="chip">🪙 <b>${p.gold}</b></span><span class="chip">🧪 <b>${p.potions}</b></span>` +
-    `<span class="chip">⚔️ Kills <b>${p.kills}</b></span><span class="chip">💎 <b>${p.shards}</b></span><span class="chip">🍀 <b>${p.luck}</b></span><span class="chip">✨ <b>${p.skillPoints}</b></span><span class="chip">🎲 Seed <b>${state.seed}</b></span>` +
-    `<span class="chip">⏱️ Turn <b>${state.turn}</b></span><br>` + statChips();
+  if (!hud.firstElementChild) hud.innerHTML =
+    `<span class="chip">🏰 Floor <b data-hud="floor"></b></span>` +
+    `<span class="chip hp" data-hud-chip="hp">❤️ <b data-hud="hp"></b><span class="meter"><i data-hud-meter="hp"></i></span></span>` +
+    `<span class="chip">⭐ Lv <b data-hud="level"></b><span class="meter xp"><i data-hud-meter="xp"></i></span></span>` +
+    `<span class="chip">🪙 <b data-hud="gold"></b></span><span class="chip">🧪 <b data-hud="potions"></b></span>` +
+    `<span class="chip">⚔️ Kills <b data-hud="kills"></b></span><span class="chip">💎 <b data-hud="shards"></b></span><span class="chip">🍀 <b data-hud="luck"></b></span><span class="chip">✨ <b data-hud="skillPoints"></b></span><span class="chip">🎲 Seed <b data-hud="seed"></b></span>` +
+    `<span class="chip">⏱️ Turn <b data-hud="turn"></b></span><br>` + statChipsHTML();
+  const hudValues = { floor: `${state.floor}/${MAX_FLOOR}`, hp: `${p.hp}/${p.maxHp}`, level: p.level,
+    gold: p.gold, potions: p.potions, kills: p.kills, shards: p.shards, luck: p.luck,
+    skillPoints: p.skillPoints, seed: state.seed, turn: state.turn };
+  for (const [k, v] of Object.entries(hudValues)) setText(hud.querySelector(`[data-hud="${k}"]`), v);
+  hud.querySelector('[data-hud-chip="hp"]').classList.toggle('low', p.hp <= p.maxHp * .3);
+  hud.querySelector('[data-hud-meter="hp"]').style.width = hpPct + '%';
+  hud.querySelector('[data-hud-meter="xp"]').style.width = xpPct + '%';
+  updateStatChips();
   if (sigChanged('equip', p.weapon.name + p.weapon.atk + p.armor.name + p.armor.def)) equipEl.innerHTML =
     `🗡️ <b>${p.weapon.name}</b> · ATK +${p.weapon.atk}<br>` +
     `🛡️ <b>${p.armor.name}</b> · DEF +${p.armor.def}<br>` +
@@ -279,25 +296,47 @@ function renderHud() {
   if (sigChanged('job', p.job.id)) $('job').innerHTML = `${p.job.emoji} <b>${p.job.name}</b> · ${p.job.en}<br><span style="color:#8a8068">${p.job.desc}</span><br>普攻：<b>${p.job.attack.name}</b> · ${p.job.attack.desc}`;
   const uniq = new Set(p.cards).size;
   const totalsNow = totalStats(state);
-  const buildSig = [p.shards, p.skillPoints, p.luck, p.pity, uniq, p.cards.length,
-    totalsNow.atk, totalsNow.def, totalsNow.hp, totalsNow.crit, totalsNow.speed, totalsNow.luck].join('|');
-  if (sigChanged('build', buildSig)) { $('build').innerHTML =
-    `💎 碎片 <b>${p.shards}</b>（抽卡10/次，杀怪掉） · ✨ 技能点 <b>${p.skillPoints}</b><br>` +
-    `🍀 幸运 <b>${p.luck}</b>（越高越容易出SSR/UR） · 🃏 收集 <b>${uniq}/${CARD_POOL.length}</b><br>` +
-    `🌈 保底 <b>${p.pity}/10</b><span class="meter pity"><i style="width:${p.pity*10}%"></i></span> ` +
-    (p.pity>=9 ? `<b style="color:#ff8fab">下一抽必出 SR 或以上！</b>` : `还差 <b>${10-p.pity}</b> 抽必出 SR+`) +
-    `<br><span style="color:#8a8068">保底保的是稀有度（SR/SSR/UR），不是技能点：没出SR+时每抽保底+1，出SR+立刻清零；技能点照常按卡面给。</span>` +
-    `<button type="button" id="drawbtn"${actionState(state).draw.enabled ? '' : ' class="locked" aria-disabled="true"'}>🎰 抽卡 Draw (G) · 10💎${actionState(state).draw.enabled ? '' : ` · 还差${10 - p.shards}碎片`}</button>` +
-    `<div class="alloc">` + allocButtonsHTML(totalStats(state)) +
-    `</div><span style="color:#8a8068">抽到卡得技能点，点上面自由加点，数值立刻涨给你看。</span>`;
-  $('drawbtn').onclick = drawCard;
-  document.querySelectorAll('#build [data-alloc]').forEach(b => b.onclick = () => {
-    const st = actionState(state).allocate;
-    if (!st.enabled) return denied(b, st.reason);
-    doAct({ type: 'allocate', stat: b.dataset.alloc }); sfx('allocate');
-    if (state.lastAlloc) floater(state.player.x, state.player.y, `${state.lastAlloc.label} ${state.lastAlloc.totalBefore}→${state.lastAlloc.totalAfter}`, '#7ee08a');
-  });
+  const buildEl = $('build');
+  if (!buildEl.firstElementChild) {
+    buildEl.innerHTML =
+      `💎 碎片 <b data-build="shards"></b>（抽卡10/次，杀怪掉） · ✨ 技能点 <b data-build="skillPoints"></b><br>` +
+      `🍀 幸运 <b data-build="luck"></b>（越高越容易出SSR/UR） · 🃏 收集 <b data-build="uniq"></b><br>` +
+      `🌈 保底 <b data-build="pity"></b><span class="meter pity"><i data-build-meter="pity"></i></span> <span data-build="pity-note"></span>` +
+      `<br><span style="color:#8a8068">保底保的是稀有度（SR/SSR/UR），不是技能点：没出SR+时每抽保底+1，出SR+立刻清零；技能点照常按卡面给。</span>` +
+      `<button type="button" id="drawbtn"></button>` +
+      `<div class="alloc">` + allocButtonsHTML(totalsNow) +
+      `</div><span style="color:#8a8068">抽到卡得技能点，点上面自由加点，数值立刻涨给你看。</span>`;
+    $('drawbtn').onclick = drawCard;
+    buildEl.querySelectorAll('[data-alloc]').forEach(b => b.onclick = () => {
+      const st = actionState(state).allocate;
+      if (!st.enabled) return denied(b, st.reason);
+      doAct({ type: 'allocate', stat: b.dataset.alloc }); sfx('allocate');
+      if (state.lastAlloc) floater(state.player.x, state.player.y, `${state.lastAlloc.label} ${state.lastAlloc.totalBefore}→${state.lastAlloc.totalAfter}`, '#7ee08a');
+    });
   }
+  setText(buildEl.querySelector('[data-build="shards"]'), p.shards);
+  setText(buildEl.querySelector('[data-build="skillPoints"]'), p.skillPoints);
+  setText(buildEl.querySelector('[data-build="luck"]'), p.luck);
+  setText(buildEl.querySelector('[data-build="uniq"]'), `${uniq}/${CARD_POOL.length}`);
+  setText(buildEl.querySelector('[data-build="pity"]'), `${p.pity}/10`);
+  buildEl.querySelector('[data-build-meter="pity"]').style.width = (p.pity * 10) + '%';
+  setText(buildEl.querySelector('[data-build="pity-note"]'),
+    p.pity >= 9 ? '下一抽必出 SR 或以上！' : `还差 ${10 - p.pity} 抽必出 SR+`);
+  const drawBtn = $('drawbtn'), drawSt = actionState(state).draw;
+  drawBtn.classList.toggle('locked', !drawSt.enabled);
+  drawBtn.setAttribute('aria-disabled', String(!drawSt.enabled));
+  setText(drawBtn, `🎰 抽卡 Draw (G) · 10💎${drawSt.enabled ? '' : ` · 还差${10 - p.shards}碎片`}`);
+  const allocSt = actionState(state).allocate;
+  buildEl.querySelectorAll('[data-alloc]').forEach(b => {
+    const k = b.dataset.alloc;
+    const step = k === 'hp' ? 6 : k === 'crit' || k === 'speed' ? 2 : 1;
+    const suffix = (k === 'crit' || k === 'speed') ? '%' : '';
+    b.classList.toggle('locked', !allocSt.enabled);
+    b.setAttribute('aria-disabled', String(!allocSt.enabled));
+    b.title = allocSt.enabled ? '' : allocSt.reason;
+    setText(b.querySelector('small'),
+      `总 ${totalsNow[k]}${suffix} → ${totalsNow[k] + step}${suffix}${allocSt.enabled ? '' : ' · 无技能点'}`);
+  });
   const skillStates = actionState(state).skills;
   const skillSig = p.job.id + '|' + p.cooldowns.join(',') + '|' + skillStates.map(s => s.enabled ? 1 : 0).join('');
   if (sigChanged('skills', skillSig)) { $('skills').innerHTML = p.job.skills.map((sk, i) => {
